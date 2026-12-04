@@ -35,9 +35,13 @@ void main() {
 
   vec3 bloom = texture2D(tBloom, vUv).rgb;
   vec3 col = sceneCol + bloom * uBloom;
-  float vig = smoothstep(1.05, 0.28, length(vUv - 0.5));
-  col *= mix(0.9, 1.0, vig);
-  col *= vec3(1.03, 1.01, 0.98);
+  float l = dot(col, vec3(0.299, 0.587, 0.114));
+  vec3 shadowTint = col * vec3(0.94, 1.02, 1.06);
+  vec3 sunTint = col * vec3(1.05, 1.02, 0.96);
+  col = mix(shadowTint, sunTint, smoothstep(0.18, 0.7, l));
+  col *= 1.03;
+  float vig = smoothstep(1.15, 0.35, length(vUv - 0.5));
+  col *= mix(0.94, 1.0, vig);
   gl_FragColor = vec4(col, 1.0);
 }
 `;

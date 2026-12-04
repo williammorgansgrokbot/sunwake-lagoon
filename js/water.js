@@ -10,9 +10,9 @@ varying vec3 vViewPos;
 varying float vWave;
 
 float swell(vec2 p, float t) {
-  float far = smoothstep(10.0, 26.0, length(p));
-  float w = sin(p.x * 0.35 + t * 0.8) * 0.5 + sin(p.y * 0.28 - t * 0.6) * 0.35;
-  return w * mix(0.012, 0.11, far);
+  float far = smoothstep(12.0, 30.0, length(p));
+  float w = sin(p.x * 0.22 + t * 0.55) * 0.55 + sin(p.y * 0.18 - t * 0.4) * 0.45;
+  return w * mix(0.006, 0.028, far);
 }
 
 void main() {
@@ -53,71 +53,91 @@ float swDepth(float z) {
   return (uNear * uFar) / ((uFar - uNear) * z - uFar);
 }
 
+float swCaustic(vec2 p, float t) {
+  vec2 q = p * 0.85;
+  float h = sin(q.x * 1.7 + t * 0.55) + sin(q.y * 1.45 - t * 0.42);
+  h += sin((q.x + q.y) * 1.15 + t * 0.33);
+  float w = sin(q.x * 3.1 + h + t) * sin(q.y * 2.8 - h * 0.6);
+  return pow(max(w, 0.0), 12.0);
+}
+
 vec3 waveNormal(vec2 p, float t) {
-  float e = 0.12;
-  float h = sin(p.x * 1.7 + t * 1.15) * 0.5 + sin(p.y * 2.05 - t * 0.95) * 0.35 + sin((p.x + p.y) * 3.1 + t * 1.4) * 0.18;
-  float hx = sin((p.x + e) * 1.7 + t * 1.15) * 0.5 + sin(p.y * 2.05 - t * 0.95) * 0.35 + sin((p.x + e + p.y) * 3.1 + t * 1.4) * 0.18;
-  float hz = sin(p.x * 1.7 + t * 1.15) * 0.5 + sin((p.y + e) * 2.05 - t * 0.95) * 0.35 + sin((p.x + p.y + e) * 3.1 + t * 1.4) * 0.18;
-  vec3 n = normalize(vec3(h - hx, e, h - hz));
-  return n;
+  float e = 0.45;
+  float h = sin(p.x * 0.85 + t * 0.7) + sin(p.y * 0.72 - t * 0.55) * 0.75 + sin((p.x + p.y) * 0.48 + t * 0.4) * 0.35;
+  float hx = sin((p.x + e) * 0.85 + t * 0.7) + sin(p.y * 0.72 - t * 0.55) * 0.75 + sin((p.x + e + p.y) * 0.48 + t * 0.4) * 0.35;
+  float hz = sin(p.x * 0.85 + t * 0.7) + sin((p.y + e) * 0.72 - t * 0.55) * 0.75 + sin((p.x + p.y + e) * 0.48 + t * 0.4) * 0.35;
+  float dx = (hx - h) / e;
+  float dz = (hz - h) / e;
+  return normalize(vec3(-dx * 0.07, 1.0, -dz * 0.07));
 }
 
 void main() {
   vec3 n = waveNormal(vWorld.xz, uTime);
   vec2 screen = gl_FragCoord.xy / uResolution;
-  vec2 distort = n.xz * 0.035;
+  vec2 distort = n.xz * 0.012;
   vec2 refrUv = clamp(screen + distort, 0.002, 0.998);
   vec3 viewDir = normalize(cameraPosition - vWorld);
   float ndv = clamp(dot(n, viewDir), 0.0, 1.0);
-  float fres = pow(1.0 - ndv, 3.2);
-  fres = clamp(fres * 0.92 + 0.04, 0.0, 1.0);
+  // Water F0 is about 0.02. Looking down stays clear; only a glance picks up the sky.
+  float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+  fres = clamp(fres, 0.0, 0.55);
 
-  vec4 reflH = vReflectUv + vec4(distort * 0.45, 0.0, 0.0);
+  vec4 reflH = vReflectUv + vec4(distort, 0.0, 0.0);
   vec2 reflUv = reflH.xy / max(reflH.w, 0.0001);
   vec3 refl = texture2D(uReflection, clamp(reflUv, 0.001, 0.999)).rgb;
+  vec3 skyTint = vec3(0.62, 0.82, 0.95);
+  refl = mix(refl, skyTint, 0.62);
+  refl *= vec3(0.72, 0.86, 0.98);
 
+  float radial = length(vWorld.xz);
+  float lagoon = 1.0 - smoothstep(7.5, 16.0, radial);
   vec3 refr;
   float foam = 0.0;
+  float depthMix = 0.15;
   if (uRefractionOn > 0.5) {
     refr = texture2D(uRefraction, refrUv).rgb;
     float dz = texture2D(uDepth, refrUv).x;
     float sceneZ = swDepth(dz);
-    float diff = clamp(abs(sceneZ - vViewPos.z), 0.0, 6.0);
-    refr = mix(refr, uDeep, clamp(diff * 0.38, 0.0, 0.5));
-    foam = (1.0 - smoothstep(0.02, 0.42, diff));
-    foam *= 0.65 + 0.35 * sin(vWorld.x * 5.5 + vWorld.z * 4.0 - uTime * 2.2);
+    float diff = clamp(abs(sceneZ - vViewPos.z), 0.0, 8.0);
+    depthMix = clamp(diff * 0.28, 0.0, 0.78);
+    foam = (1.0 - smoothstep(0.04, 0.55, diff));
+    foam *= 0.72 + 0.28 * sin(vWorld.x * 4.2 + vWorld.z * 3.6 - uTime * 1.6);
   } else {
-    float r = length(vWorld.xz);
-    float shore = smoothstep(0.55, 0.0, abs(r - 3.3)) + smoothstep(0.6, 0.0, abs(r - 5.5));
-    refr = mix(uShallow, uDeep, 0.35 + 0.15 * sin(vWorld.x * 0.2));
-    foam = shore * (0.55 + 0.45 * sin(vWorld.x * 6.0 + uTime * 2.0));
+    float shore = smoothstep(0.7, 0.0, abs(radial - 3.35)) + smoothstep(0.7, 0.0, abs(radial - 5.4));
+    refr = mix(uShallow, uDeep, 0.25);
+    foam = shore * (0.6 + 0.4 * sin(vWorld.x * 4.0 + uTime * 1.5));
+    depthMix = 0.2;
   }
+  depthMix = mix(depthMix, 0.95, 1.0 - lagoon);
+  vec3 waterCol = mix(uShallow, uDeep, depthMix);
+  refr *= vec3(0.62, 0.95, 0.9);
+  refr = mix(refr, waterCol, 0.42 + depthMix * 0.5);
+  float cau = swCaustic(vWorld.xz * 1.3, uTime) + 0.55 * swCaustic(vWorld.xz * 2.1 + 2.0, uTime * 1.2);
+  refr += cau * lagoon * (1.0 - fres) * vec3(0.22, 0.42, 0.38);
 
   float ang = atan(vWorld.z, vWorld.x);
-  float ring = smoothstep(3.15, 3.6, length(vWorld.xz)) * (1.0 - smoothstep(5.0, 5.6, length(vWorld.xz)));
-  float flow = sin(ang * 8.0 - uTime * 1.4);
-  float streak = smoothstep(0.82, 1.0, flow) * ring;
+  float ring = smoothstep(3.2, 3.7, radial) * (1.0 - smoothstep(4.9, 5.5, radial));
+  float flow = sin(ang * 7.0 - uTime * 0.9);
+  float streak = smoothstep(0.88, 1.0, flow) * ring * lagoon;
 
-  vec3 col = mix(refr, refl, fres);
-  col += streak * vec3(0.65, 0.9, 0.88) * 0.16;
-  col = mix(col, vec3(0.92, 0.97, 0.96), clamp(foam, 0.0, 1.0) * 0.72);
+  vec3 col = mix(refr, refl, fres * mix(1.0, 0.45, 1.0 - lagoon));
+  col += streak * vec3(0.7, 0.95, 0.92) * 0.1;
+  col = mix(col, vec3(0.9, 0.96, 0.95), clamp(foam, 0.0, 1.0) * 0.8 * lagoon);
 
   float bd = length(vWorld.xz - uBall.xz);
-  float ballFoam = smoothstep(0.55, 0.12, bd) * uBallWet;
-  col = mix(col, vec3(1.0), ballFoam * 0.55);
+  float ballFoam = smoothstep(0.42, 0.1, bd) * uBallWet;
+  col = mix(col, vec3(0.95, 0.98, 0.97), ballFoam * 0.45);
 
   vec3 halfV = normalize(uSunDir + viewDir);
-  float spec = pow(max(dot(n, halfV), 0.0), 240.0);
-  float glitter = pow(max(dot(n, halfV), 0.0), 28.0);
-  col += vec3(1.0, 0.96, 0.88) * spec * 1.35;
-  col += vec3(1.0, 0.9, 0.7) * glitter * 0.08;
+  float spec = pow(max(dot(n, halfV), 0.0), 600.0);
+  col += vec3(1.0, 0.97, 0.9) * spec * 0.55;
 
   gl_FragColor = vec4(col, 1.0);
 }
 `;
 
 export function createWater(renderer) {
-  const geo = new THREE.CircleGeometry(78, 80);
+  const geo = new THREE.CircleGeometry(90, 160);
   geo.rotateX(-Math.PI / 2);
   const uniforms = {
     uTime: { value: 0 },
@@ -132,8 +152,8 @@ export function createWater(renderer) {
     uRefractionOn: { value: 1 },
     uBallWet: { value: 0 },
     uBall: { value: new THREE.Vector3() },
-    uShallow: { value: new THREE.Color("#b7f6ea") },
-    uDeep: { value: new THREE.Color("#147f8c") },
+    uShallow: { value: new THREE.Color("#2ec4b6") },
+    uDeep: { value: new THREE.Color("#0a6a78") },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms,

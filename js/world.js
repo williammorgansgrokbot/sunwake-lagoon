@@ -14,6 +14,7 @@ import {
   catmull,
   chevronPose,
   deckMask,
+  greenMask,
   groundHeight,
   hutPosts,
   raftPose,
@@ -31,9 +32,16 @@ export function createWorld(scene, mats, textures) {
   const sand = buildSand(mats);
   group.add(sand);
   group.add(buildDeck(mats));
+  group.add(buildGreen(mats));
+  buildCourseEdge(group, mats);
   buildRocks(group, mats);
+  buildCoral(group, mats);
   buildPalms(group, mats);
   buildHut(group, mats, textures);
+  buildUmbrella(group, mats);
+  buildLifeRings(group);
+  buildGrass(group, mats);
+  buildFlowers(group);
   buildTube(group, mats);
   const blow = buildBlowhole(group, mats);
   const rafts = [buildRaft(mats), buildRaft(mats)];
@@ -127,12 +135,12 @@ function buildSky(scene, sunDir) {
       void main() {
         vec3 dir = normalize(vDir);
         float h = clamp(dir.y, 0.0, 1.0);
-        vec3 col = mix(vec3(0.99, 0.84, 0.68), vec3(0.50, 0.80, 0.96), smoothstep(0.0, 0.28, h));
-        col = mix(col, vec3(0.23, 0.56, 0.93), smoothstep(0.22, 0.85, h));
-        float sun = pow(max(dot(dir, normalize(uSun)), 0.0), 900.0);
-        float glow = pow(max(dot(dir, normalize(uSun)), 0.0), 7.0);
-        col += vec3(1.0, 0.97, 0.9) * sun * 2.0;
-        col += vec3(1.0, 0.75, 0.45) * glow * 0.32;
+        vec3 col = mix(vec3(0.98, 0.86, 0.72), vec3(0.45, 0.78, 0.96), smoothstep(0.0, 0.22, h));
+        col = mix(col, vec3(0.16, 0.48, 0.9), smoothstep(0.18, 0.8, h));
+        float sun = pow(max(dot(dir, normalize(uSun)), 0.0), 1400.0);
+        float glow = pow(max(dot(dir, normalize(uSun)), 0.0), 8.0);
+        col += vec3(1.0, 0.95, 0.82) * sun * 1.4;
+        col += vec3(1.0, 0.78, 0.48) * glow * 0.22;
         float cloud = 0.0;
         cloud += blob(dir, normalize(vec3(0.6, 0.45, 0.4)), 0.22);
         cloud += blob(dir, normalize(vec3(0.85, 0.42, 0.15)), 0.16);
@@ -170,13 +178,27 @@ function buildSand(mats) {
     pos.setY(i, m > 0.45 ? h - 0.18 : h);
     const e = 0.22;
     const avg = (groundHeight(x - e, z) + groundHeight(x + e, z) + groundHeight(x, z - e) + groundHeight(x, z + e)) / 4;
-    const ao = Math.max(0.55, Math.min(1, 1 - Math.max(0, avg - h) * 3.2));
-    let r = ao;
-    let g = ao;
-    let b = ao * 0.98;
+    const ao = Math.max(0.45, Math.min(1, 1 - Math.max(0, avg - h) * 3.4));
+    const patch = 0.5 + 0.5 * Math.sin(x * 0.31 + 0.4) * Math.cos(z * 0.27);
+    const blush = Math.max(0, Math.sin(x * 0.7) * Math.sin(z * 0.55));
+    let r = (0.98 + patch * 0.1 + blush * 0.08) * ao;
+    let g = (0.9 + patch * 0.06 + blush * 0.02) * ao;
+    let b = (0.72 + patch * 0.05) * ao;
+    if (h < 0.08) {
+      const wet = Math.min(1, (0.08 - h) / 0.22);
+      r *= 1 - wet * 0.38;
+      g *= 1 - wet * 0.3;
+      b *= 1 - wet * 0.12;
+    }
+    if (h < -0.25) {
+      const deep = Math.min(1, (-0.25 - h) / 1.1);
+      r = r * (1 - deep) + 0.04 * deep;
+      g = g * (1 - deep) + 0.22 * deep;
+      b = b * (1 - deep) + 0.28 * deep;
+    }
     for (let s = 0; s < stains.length; s++) {
       const d = Math.hypot(x - stains[s].x, z - stains[s].z);
-      const k = Math.max(0, 1 - d / 0.7);
+      const k = Math.max(0, 1 - d / 0.85);
       r = r * (1 - k) + stains[s].color[0] * k;
       g = g * (1 - k) + stains[s].color[1] * k;
       b = b * (1 - k) + stains[s].color[2] * k;
@@ -228,7 +250,7 @@ function buildRocks(group, mats) {
 }
 
 function rockGeo(variant) {
-  const geo = new THREE.IcosahedronGeometry(1, 2);
+  const geo = new THREE.IcosahedronGeometry(1, 3);
   const p = geo.attributes.position;
   const offs = [
     [0.2, 0.5, 0.15],
@@ -241,8 +263,9 @@ function rockGeo(variant) {
     const x = p.getX(i);
     const y = p.getY(i);
     const z = p.getZ(i);
-    const n = Math.sin(x * 3.2 + offs[0] * 6) * Math.cos(y * 2.6 + offs[1] * 5) * Math.sin(z * 2.8 + offs[2] * 4);
-    const s = 1 + n * 0.16;
+    const n = Math.sin(x * 3.4 + offs[0] * 6) * Math.cos(y * 2.8 + offs[1] * 5) * Math.sin(z * 3.1 + offs[2] * 4);
+    const crack = Math.sin(x * 9.0 + z * 7.0) * 0.5;
+    const s = 1 + n * 0.22 + crack * 0.04;
     p.setXYZ(i, x * s * (1.05 + offs[0] * 0.3), y * s * (0.72 + offs[1] * 0.25), z * s * (0.9 + offs[2] * 0.3));
     const top = Math.max(0, y);
     color[i * 3] = 0.85 + top * 0.2;
@@ -259,23 +282,32 @@ function buildPalms(group, mats) {
   for (const palm of DRESSING.palms) {
     const tree = new THREE.Group();
     const curve = trunkCurve(palm.v);
-    const trunk = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.09 * palm.s, 7, false), mats.bark);
+    const trunk = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.14 * palm.s, 8, false), mats.bark);
     trunk.castShadow = true;
     tree.add(trunk);
+    const rings = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.155 * palm.s, 6, false), mats.bark);
+    rings.scale.set(1, 1, 1);
+    tree.add(rings);
     const top = curve.getPoint(1);
-    const count = 7 + (palm.v % 3);
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.16 * palm.s, 8, 6), mats.leaf);
+    crown.position.copy(top);
+    tree.add(crown);
+    const count = 12;
     for (let i = 0; i < count; i++) {
       const leaf = new THREE.Mesh(frond, mats.leaf);
       leaf.position.copy(top);
+      leaf.rotation.order = "YXZ";
       leaf.rotation.y = (i / count) * Math.PI * 2 + palm.rot;
-      leaf.rotation.z = 0.55 + (i % 3) * 0.08;
-      leaf.scale.setScalar(0.85 * palm.s);
+      leaf.rotation.z = 0.72 + (i % 3) * 0.08;
+      leaf.scale.setScalar((i % 2 === 0 ? 1 : 0.72) * palm.s);
       leaf.castShadow = true;
       tree.add(leaf);
     }
-    const nut = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mats.wood);
-    nut.position.set(top.x + 0.05, top.y - 0.15, top.z);
-    tree.add(nut);
+    for (let i = 0; i < 3; i++) {
+      const nut = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), mats.wood);
+      nut.position.set(top.x + Math.cos(i * 2) * 0.12, top.y - 0.18, top.z + Math.sin(i * 2) * 0.1);
+      tree.add(nut);
+    }
     tree.position.set(palm.x, groundHeight(palm.x, palm.z) - 0.02, palm.z);
     tree.rotation.y = palm.rot;
     group.add(tree);
@@ -294,13 +326,13 @@ function trunkCurve(variant) {
 }
 
 function frondGeo() {
-  const geo = new THREE.PlaneGeometry(0.42, 1.7, 1, 8);
+  const geo = new THREE.PlaneGeometry(1.35, 2.15, 1, 8);
+  geo.translate(0, 0.7, 0);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i);
-    const t = (y + 0.85) / 1.7;
-    p.setZ(i, -Math.sin(t * 1.15) * 0.48);
-    p.setX(i, p.getX(i) * (1 - t * 0.35));
+    const t = Math.max(0, Math.min(1, y / 2.15));
+    p.setZ(i, -Math.sin(t * 1.25) * 0.72);
   }
   geo.computeVertexNormals();
   return geo;
@@ -335,6 +367,20 @@ function buildHut(group, mats) {
   const rail = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.08, 0.06), mats.wood);
   rail.position.set(0, 0.62, 0.58);
   g.add(rail);
+  const ropeMat = new THREE.MeshStandardMaterial({ color: 0xc4a574, roughness: 0.85 });
+  const rope = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.018, 6, 20, Math.PI), ropeMat);
+  rope.position.set(0, 0.7, 0.5);
+  rope.rotation.y = Math.PI;
+  g.add(rope);
+  const lanternMat = new THREE.MeshStandardMaterial({ color: 0xffe1a8, emissive: 0xffb15a, emissiveIntensity: 0.6, roughness: 0.4 });
+  for (const lx of [-0.45, 0.45]) {
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), lanternMat);
+    lantern.position.set(lx, 0.78, 0.42);
+    g.add(lantern);
+  }
+  const step = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.28), mats.wood);
+  step.position.set(0, 0.16, 0.78);
+  g.add(step);
   g.position.set(hut.x, groundHeight(hut.x, hut.z), hut.z);
   g.rotation.y = hut.rot;
   group.add(g);
@@ -390,7 +436,7 @@ function buildTube(group, mats) {
         tmp.z + (cx * pz + sx * bz) * radius
       );
       const aqua = j / radial;
-      colors.push(0.96 - aqua * 0.35, 0.62 + aqua * 0.22, 0.58 + aqua * 0.28);
+      colors.push(0.15 + aqua * 0.75, 0.72 - aqua * 0.2, 0.78 - aqua * 0.15);
     }
   }
   const cols = radial + 1;
@@ -418,6 +464,22 @@ function buildTube(group, mats) {
   lip.position.set(HOPPER.x, 0.3, HOPPER.z);
   lip.rotation.x = Math.PI / 2;
   group.add(lip);
+  const ribMat = new THREE.MeshStandardMaterial({ color: 0xff8d78, roughness: 0.4 });
+  const tmpR = { x: 0, y: 0, z: 0 };
+  for (let i = 1; i < 7; i++) {
+    catmull(TUBE_POINTS, i / 7, tmpR);
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 6, 14, Math.PI * 1.3), ribMat);
+    rib.position.set(tmpR.x, tmpR.y, tmpR.z);
+    rib.rotation.z = Math.PI;
+    rib.lookAt(tmpR.x, tmpR.y + 1, tmpR.z);
+    group.add(rib);
+    if (i % 2 === 0) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.7, 6), mats.wood);
+      post.position.set(tmpR.x, tmpR.y - 0.45, tmpR.z);
+      post.castShadow = true;
+      group.add(post);
+    }
+  }
 }
 
 function buildBlowhole(group) {
@@ -527,6 +589,249 @@ function buildShells(group, mats) {
     mesh.rotation.y = s.rot;
     mesh.scale.set(s.s, 0.35 * s.s, s.s);
     group.add(mesh);
+  }
+}
+
+function buildGreen(mats) {
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const x0 = -3.5;
+  const x1 = 1.9;
+  const z0 = -5.3;
+  const z1 = -1.4;
+  const nx = 40;
+  const nz = 32;
+  const verts = new Map();
+  function vid(ix, iz) {
+    const key = `${ix},${iz}`;
+    if (verts.has(key)) return verts.get(key);
+    const x = x0 + (ix / nx) * (x1 - x0);
+    const z = z0 + (iz / nz) * (z1 - z0);
+    const id = positions.length / 3;
+    verts.set(key, id);
+    const h = groundHeight(x, z);
+    positions.push(x, Math.max(h, 0.025) + 0.02, z);
+    uvs.push(x * 0.55, z * 0.55);
+    return id;
+  }
+  for (let iz = 0; iz < nz; iz++) {
+    for (let ix = 0; ix < nx; ix++) {
+      const cx = x0 + ((ix + 0.5) / nx) * (x1 - x0);
+      const cz = z0 + ((iz + 0.5) / nz) * (z1 - z0);
+      if (greenMask(cx, cz) < 0.42) continue;
+    if (Math.hypot(cx + 1.02, cz + 3.18) < 0.2) continue;
+      const a = vid(ix, iz);
+      const b = vid(ix + 1, iz);
+      const c = vid(ix, iz + 1);
+      const d = vid(ix + 1, iz + 1);
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mats.turf);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function buildCourseEdge(group, mats) {
+  for (let i = 0; i < 16; i++) {
+    const a = -2.55 + i * 0.16;
+    const r = 4.15;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const h = groundHeight(x, z);
+    if (h < 0.0 || greenMask(x, z) < 0.15) continue;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 0.07), mats.wood);
+    board.position.set(x, h + 0.05, z);
+    board.rotation.y = -a + Math.PI / 2;
+    board.castShadow = true;
+    board.receiveShadow = true;
+    group.add(board);
+  }
+}
+
+function buildCoral(group, mats) {
+  const spots = [
+    { x: 2.15, z: -0.35, k: "branch", s: 0.85, rot: 0.4 },
+    { x: -1.85, z: 0.55, k: "brain", s: 0.7, rot: 1.2 },
+    { x: 0.85, z: 1.55, k: "branch", s: 0.6, rot: 2.1 },
+    { x: -2.4, z: -0.9, k: "brain", s: 0.55, rot: 0.2 },
+    { x: 5.4, z: -2.2, k: "branch", s: 0.9, rot: 0.8 },
+    { x: -5.2, z: 1.4, k: "branch", s: 0.75, rot: 1.6 },
+    { x: 3.6, z: 2.5, k: "brain", s: 0.65, rot: 0.5 },
+  ];
+  for (const spot of spots) {
+    const mesh = spot.k === "brain" ? brainCoral(mats) : branchCoral(mats);
+    const y = groundHeight(spot.x, spot.z);
+    mesh.position.set(spot.x, y, spot.z);
+    mesh.scale.setScalar(spot.s);
+    mesh.rotation.y = spot.rot;
+    group.add(mesh);
+  }
+}
+
+function branchCoral(mats) {
+  const g = new THREE.Group();
+  const mat = mats.coral.clone();
+  mat.vertexColors = false;
+  mat.color.set(0xff8f86);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.38, 7), mat);
+  trunk.position.y = 0.2;
+  trunk.castShadow = true;
+  g.add(trunk);
+  const arms = [
+    [0.4, 0.55, 0.15, 0.5],
+    [-0.55, 0.7, -0.1, 0.8],
+    [0.9, 0.48, 0.45, 1.4],
+    [-0.2, 0.85, 0.55, 2.2],
+    [0.15, 0.62, -0.5, 3.4],
+  ];
+  for (const [rx, len, lean, yaw] of arms) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, len, 6), mat);
+    arm.position.set(Math.cos(yaw) * 0.08, 0.32, Math.sin(yaw) * 0.08);
+    arm.rotation.z = rx;
+    arm.rotation.y = yaw;
+    arm.castShadow = true;
+    g.add(arm);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 7, 6), mat);
+    tip.position.set(Math.cos(yaw) * lean, 0.32 + len * 0.45, Math.sin(yaw) * lean);
+    g.add(tip);
+  }
+  return g;
+}
+
+function brainCoral(mats) {
+  const geo = new THREE.SphereGeometry(0.28, 18, 12);
+  const p = geo.attributes.position;
+  const color = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const z = p.getZ(i);
+    const groove = Math.sin(x * 18 + z * 8) * Math.cos(z * 16 - y * 6);
+    const s = 1 + groove * 0.08;
+    p.setXYZ(i, x * s, Math.max(0.02, y * s * 0.72), z * s);
+    const pink = 0.55 + Math.max(0, y) * 0.4;
+    color[i * 3] = 0.95;
+    color[i * 3 + 1] = pink * 0.55;
+    color[i * 3 + 2] = 0.62 + groove * 0.05;
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(color, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mats.coral);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function buildUmbrella(group, mats) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.7, 8), mats.wood);
+  pole.position.y = 0.85;
+  pole.castShadow = true;
+  g.add(pole);
+  const stripes = [0xff6b6b, 0xfff4e4, 0x2ec4b6, 0xffd23f];
+  for (let i = 0; i < 8; i++) {
+    const wedge = new THREE.Mesh(
+      new THREE.ConeGeometry(0.72, 0.28, 4, 1, false, (i / 8) * Math.PI * 2, Math.PI / 4),
+      new THREE.MeshStandardMaterial({ color: stripes[i % stripes.length], roughness: 0.7, side: THREE.DoubleSide })
+    );
+    wedge.position.y = 1.62;
+    wedge.castShadow = true;
+    g.add(wedge);
+  }
+  g.position.set(2.25, groundHeight(2.25, 6.7), 6.7);
+  group.add(g);
+}
+
+function buildLifeRings(group) {
+  const places = [
+    { x: -1.85, z: 6.35, y: 0.85 },
+    { x: 6.55, z: 2.55, y: 1.15 },
+  ];
+  for (const place of places) {
+    const geo = new THREE.TorusGeometry(0.22, 0.05, 8, 20);
+    const color = new Float32Array(geo.attributes.position.count * 3);
+    for (let i = 0; i < geo.attributes.position.count; i++) {
+      const a = Math.atan2(geo.attributes.position.getY(i), geo.attributes.position.getX(i));
+      const band = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 8) % 2;
+      color[i * 3] = band ? 0.95 : 0.9;
+      color[i * 3 + 1] = band ? 0.95 : 0.18;
+      color[i * 3 + 2] = band ? 0.9 : 0.16;
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(color, 3));
+    const ring = new THREE.Mesh(
+      geo,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 })
+    );
+    ring.position.set(place.x, groundHeight(place.x, place.z) + place.y, place.z);
+    ring.castShadow = true;
+    group.add(ring);
+  }
+}
+
+function buildGrass(group, mats) {
+  const geo = new THREE.PlaneGeometry(0.28, 0.42);
+  geo.translate(0, 0.21, 0);
+  const count = 42;
+  const mesh = new THREE.InstancedMesh(geo, mats.grass, count);
+  mesh.castShadow = false;
+  const dummy = new THREE.Object3D();
+  const spots = [
+    [6.4, 1.5], [5.7, 3.6], [5.2, 4.4], [-6.1, 2.2], [-5.4, 3.8],
+    [7.1, 4.8], [-1.55, 7.15], [1.85, 7.45], [4.6, 6.4], [-4.6, 5.6],
+    [3.4, 5.5], [-3.2, 6.2],
+  ];
+  let n = 0;
+  for (let s = 0; s < spots.length && n < count; s++) {
+    for (let k = 0; k < 2 && n < count; k++) {
+      const x = spots[s][0] + (k - 0.5) * 0.18;
+      const z = spots[s][1] + (k % 2) * 0.12;
+      const h = groundHeight(x, z);
+      if (h < 0.02) continue;
+      dummy.position.set(x, h, z);
+      dummy.rotation.y = s + k;
+      dummy.scale.setScalar(0.75 + (s % 3) * 0.15);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(n, dummy.matrix);
+      n++;
+    }
+  }
+  mesh.count = n;
+  group.add(mesh);
+}
+
+function buildFlowers(group) {
+  const clusters = [
+    { x: -1.35, z: 7.05 },
+    { x: 5.85, z: 3.55 },
+    { x: 1.4, z: 1.7 },
+  ];
+  const colors = [0xff6b8a, 0xffd23f, 0xffffff, 0xff8a5b];
+  for (const cluster of clusters) {
+    for (let i = 0; i < 4; i++) {
+      const x = cluster.x + Math.cos(i * 1.4) * 0.16;
+      const z = cluster.z + Math.sin(i * 1.4) * 0.16;
+      const h = groundHeight(x, z);
+      if (h < 0.02) continue;
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.008, 0.01, 0.16, 4),
+        new THREE.MeshStandardMaterial({ color: 0x3d8a45, roughness: 0.8 })
+      );
+      stem.position.set(x, h + 0.08, z);
+      group.add(stem);
+      const bloom = new THREE.Mesh(
+        new THREE.SphereGeometry(0.035, 7, 6),
+        new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.55 })
+      );
+      bloom.position.set(x, h + 0.18, z);
+      group.add(bloom);
+    }
   }
 }
 

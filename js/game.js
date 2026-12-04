@@ -30,15 +30,15 @@ export function createGame(canvas) {
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.18, 190);
-  const sun = new THREE.DirectionalLight(0xfff4e2, 2.85);
-  sun.position.set(24, 32, 12);
+  const sun = new THREE.DirectionalLight(0xfff3dc, 2.7);
+  sun.position.set(18, 26, 11);
   sun.castShadow = true;
   sun.shadow.camera.near = 6;
   sun.shadow.camera.far = 70;
@@ -50,7 +50,7 @@ export function createGame(canvas) {
   sun.shadow.normalBias = 0.045;
   sun.shadow.mapSize.set(2048, 2048);
   scene.add(sun, sun.target);
-  scene.add(new THREE.HemisphereLight(0xcfe8ff, 0xf0d2a8, 0.62));
+  scene.add(new THREE.HemisphereLight(0xc5e4ff, 0xf0c998, 0.7));
   const fill = new THREE.DirectionalLight(0xd6ecff, 0.32);
   fill.position.set(-14, 10, -8);
   scene.add(fill);
@@ -794,6 +794,13 @@ export function createGame(canvas) {
           doStroke(angle, spd);
           return true;
         },
+        frameWater() {
+          userCam = true;
+          orbit.target.set(2.4, -0.02, 0.2);
+          orbit.radius = 6.2;
+          orbit.phi = 1.02;
+          orbit.theta = -0.55;
+        },
         holdAim(p = 0.66) {
           if (state !== "aim") return false;
           power = p;
@@ -844,8 +851,8 @@ export function createGame(canvas) {
 function awaitTier(mode) {
   const table = {
     low: { dprCap: 1, renderScale: 0.75, shadow: 1024, shadowEvery: 2, shadowRadius: 1, soft: false, reflectionScale: 0.34, refraction: false, refractionScale: 0, caustics: 0, bloom: 0, splashes: 8, fish: false, contact: false, chevrons: 6 },
-    med: { dprCap: 1, renderScale: 1, shadow: 2048, shadowEvery: 2, shadowRadius: 2, soft: true, reflectionScale: 0.5, refraction: true, refractionScale: 0.5, caustics: 0.72, bloom: 0.34, splashes: 16, fish: true, contact: false, chevrons: 10 },
-    high: { dprCap: 1.6, renderScale: 1, shadow: 2048, shadowEvery: 1, shadowRadius: 3.2, soft: true, reflectionScale: 0.85, refraction: true, refractionScale: 0.85, caustics: 1, bloom: 0.5, splashes: 28, fish: true, contact: true, chevrons: 12 },
+    med: { dprCap: 1, renderScale: 1, shadow: 2048, shadowEvery: 2, shadowRadius: 2, soft: true, reflectionScale: 0.5, refraction: true, refractionScale: 0.5, caustics: 0.72, bloom: 0.2, splashes: 16, fish: true, contact: true, chevrons: 10 },
+    high: { dprCap: 1.6, renderScale: 1, shadow: 2048, shadowEvery: 1, shadowRadius: 3.2, soft: true, reflectionScale: 0.85, refraction: true, refractionScale: 0.85, caustics: 1, bloom: 0.32, splashes: 28, fish: true, contact: true, chevrons: 12 },
   };
   return table[mode];
 }
