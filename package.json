@@ -1,0 +1,10 @@
+{
+  "name": "sunwake-lagoon",
+  "private": true,
+  "type": "module",
+  "description": "Sunwake Lagoon, an original water-park mini golf game. Static files, no build step.",
+  "scripts": {
+    "start": "python3 -m http.server 5173",
+    "tune": "node tools/tune.mjs"
+  }
+}
