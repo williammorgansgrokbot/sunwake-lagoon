@@ -63,79 +63,53 @@ export function ballHex(look) {
   return LOOKS.balls[look.ball % LOOKS.balls.length].hex;
 }
 
+let template = null;
+
+export function setAvatarTemplate(scene) {
+  template = scene.getObjectByName("guest") || scene;
+}
+
 export function createAvatar(look) {
-  const skinMat = new THREE.MeshStandardMaterial({ color: LOOKS.skins[look.skin], roughness: 0.58 });
-  const suitMat = new THREE.MeshStandardMaterial({ color: LOOKS.suitColors[look.suitColor], roughness: 0.42 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: LOOKS.suitColors[look.accent % LOOKS.suitColors.length], roughness: 0.38 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: LOOKS.hairColors[look.hairColor], roughness: 0.65 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.25, metalness: 0.1 });
-  const putterMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.35, metalness: 0.15 });
+  if (!template) throw new Error("Avatar model is not loaded");
+  const root = template.clone(true);
+  const slots = ["Skin", "Suit", "Accent", "Hair", "Dark", "Putter", "Eye", "Pupil"];
+  const made = new Map();
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.material) return;
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+    const name = obj.material.name;
+    if (!slots.includes(name)) return;
+    if (!made.has(name)) made.set(name, obj.material.clone());
+    obj.material = made.get(name);
+  });
+  made.get("Skin").color.set(LOOKS.skins[look.skin]);
+  made.get("Suit").color.set(LOOKS.suitColors[look.suitColor]);
+  made.get("Accent").color.set(LOOKS.suitColors[look.accent % LOOKS.suitColors.length]);
+  made.get("Hair").color.set(LOOKS.hairColors[look.hairColor]);
 
-  const root = new THREE.Group();
-  root.name = "guest";
-  const hips = joint(root, 0, 0.5, 0);
-  const torso = joint(hips, 0, 0.16, 0);
-  const head = joint(torso, 0, 0.28, 0);
-  const armL = joint(torso, 0.2, 0.12, 0);
-  const armR = joint(torso, -0.2, 0.12, 0);
-  const foreL = joint(armL, 0, -0.2, 0);
-  const foreR = joint(armR, 0, -0.2, 0);
-  const legL = joint(hips, 0.09, -0.02, 0);
-  const legR = joint(hips, -0.09, -0.02, 0);
-  const shinL = joint(legL, 0, -0.22, 0);
-  const shinR = joint(legR, 0, -0.22, 0);
+  const hair = look.hair;
+  const hat = look.hat;
+  const glasses = look.glasses;
+  const suit = look.suit;
+  root.traverse((obj) => {
+    if (!obj.name) return;
+    if (obj.name.startsWith("hair_")) obj.visible = obj.name === `hair_${hair}`;
+    if (obj.name.startsWith("hat_")) obj.visible = obj.name === `hat_${hat}`;
+    if (obj.name.startsWith("glasses_")) obj.visible = obj.name === `glasses_${glasses}`;
+    if (obj.name === "suit_top") obj.visible = suit !== "trunks";
+    if (obj.name === "suit_sleeve") obj.visible = suit === "rash";
+    if (obj.name === "suit_stripe") obj.visible = suit === "rash";
+    if (obj.name === "suit_belt") obj.visible = suit === "onepiece";
+  });
 
-  const bones = { root, hips, torso, head, armL, armR, foreL, foreR, legL, legR, shinL, shinR };
-
-  addMesh(hips, capsule(0.13, 0.12, skinMat), 0, -0.02, 0);
-  addMesh(torso, capsule(0.15, 0.16, skinMat), 0, 0.02, 0);
-  const headMesh = addMesh(head, new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 14), skinMat), 0, 0.08, 0);
-  headMesh.castShadow = true;
-
-  addMesh(armL, capsule(0.045, 0.12, skinMat), 0, -0.1, 0);
-  addMesh(armR, capsule(0.045, 0.12, skinMat), 0, -0.1, 0);
-  addMesh(foreL, capsule(0.04, 0.12, skinMat), 0, -0.1, 0);
-  addMesh(foreR, capsule(0.04, 0.12, skinMat), 0, -0.1, 0);
-  addMesh(legL, capsule(0.055, 0.14, skinMat), 0, -0.12, 0);
-  addMesh(legR, capsule(0.055, 0.14, skinMat), 0, -0.12, 0);
-  addMesh(shinL, capsule(0.048, 0.14, skinMat), 0, -0.12, 0);
-  addMesh(shinR, capsule(0.048, 0.14, skinMat), 0, -0.12, 0);
-
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xf7f4ec, roughness: 0.4 });
-  const pupil = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.3 });
-  const eyes = new THREE.Group();
-  head.add(eyes);
-  eyes.position.set(0, 0.09, 0.1);
-  for (const x of [-0.045, 0.045]) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), eyeMat);
-    e.position.set(x, 0, 0);
-    e.scale.z = 0.7;
-    eyes.add(e);
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), pupil);
-    p.position.set(x, 0, 0.02);
-    eyes.add(p);
+  const names = ["hips", "torso", "head", "armL", "armR", "foreL", "foreR", "legL", "legR", "shinL", "shinR"];
+  const bones = { root };
+  for (const name of names) {
+    bones[name] = root.getObjectByName(name);
+    if (bones[name]) bones[name].rotation.order = "YXZ";
   }
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 10, Math.PI), accentMat);
-  smile.position.set(0, 0.02, 0.13);
-  smile.rotation.x = Math.PI;
-  smile.rotation.z = Math.PI;
-  head.add(smile);
-
-  buildHair(head, look.hair, hairMat);
-  buildHat(head, look.hat, suitMat, accentMat);
-  buildGlasses(head, look.glasses, dark);
-  buildSuit(bones, look.suit, suitMat, accentMat);
-
-  const putter = new THREE.Group();
-  foreR.add(putter);
-  putter.position.set(0, -0.18, 0.04);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.72, 6), putterMat);
-  shaft.position.y = -0.2;
-  putter.add(shaft);
-  const pHead = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.045), putterMat);
-  pHead.position.set(0.02, -0.55, 0.02);
-  putter.add(pHead);
-  bones.putter = putter;
+  const eyes = root.getObjectByName("eyes");
 
   root.traverse((obj) => {
     if (obj.isMesh) {
@@ -166,159 +140,20 @@ export function createAvatar(look) {
       else if (this.mode === "cheer") poseCheer(bones, this.modeT, look.ball % 3);
       else poseIdle(bones, this.time);
       const glance = this.mode === "idle" ? Math.sin(this.time * 0.8) * 0.35 : 0;
-      eyes.rotation.y = glance;
+      if (eyes) eyes.rotation.y = glance;
       if (this.mode === "putt" && this.modeT > 0.85) this.mode = "idle";
       if (this.mode === "miss" && this.modeT > 1.1) this.mode = "idle";
     },
     dispose() {
       root.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.geometry.dispose();
-          if (obj.material && obj.material.dispose) obj.material.dispose();
+        if (obj.isMesh && obj.material && obj.material.dispose && made.has(obj.material.name)) {
+          obj.material.dispose();
         }
       });
     },
   };
   address(bones);
   return avatar;
-}
-
-function joint(parent, x, y, z) {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  g.rotation.order = "YXZ";
-  parent.add(g);
-  return g;
-}
-
-function addMesh(parent, mesh, x, y, z) {
-  mesh.position.set(x, y, z);
-  parent.add(mesh);
-  return mesh;
-}
-
-function capsule(radius, length, material) {
-  return new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 4, 8), material);
-}
-
-function buildHair(head, style, mat) {
-  if (style === "bald") return;
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mat);
-  cap.position.y = 0.12;
-  head.add(cap);
-  if (style === "short") return;
-  if (style === "medium" || style === "long") {
-    const drop = style === "long" ? 0.34 : 0.18;
-    const back = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), mat);
-    back.scale.set(1.1, 1.3, 0.7);
-    back.position.set(0, 0.02 - drop * 0.2, -0.08);
-    head.add(back);
-    if (style === "long") {
-      const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, drop, 3, 6), mat);
-      tail.position.set(0, -0.08, -0.1);
-      head.add(tail);
-    }
-  }
-  if (style === "bun") {
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), mat);
-    bun.position.set(0, 0.22, -0.04);
-    head.add(bun);
-  }
-}
-
-function buildHat(head, hat, suit, accent) {
-  if (hat === "none") return;
-  if (hat === "cap" || hat === "visor") {
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), suit);
-    crown.position.y = 0.16;
-    if (hat === "cap") head.add(crown);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 16), suit);
-    brim.scale.set(1.15, 1, 0.7);
-    brim.position.set(0, 0.15, 0.08);
-    head.add(brim);
-  }
-  if (hat === "bucket") {
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.1, 16), suit);
-    crown.position.y = 0.2;
-    head.add(crown);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.02, 18), accent);
-    brim.position.y = 0.15;
-    head.add(brim);
-  }
-  if (hat === "flowers") {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.018, 6, 16), accent);
-    band.rotation.x = Math.PI / 2;
-    band.position.y = 0.18;
-    head.add(band);
-    const colors = [0xff6b6b, 0xffd23f, 0xffffff, 0xff4d8d, 0x2ec4b6];
-    for (let i = 0; i < 5; i++) {
-      const petal = new THREE.Mesh(
-        new THREE.SphereGeometry(0.03, 8, 6),
-        new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.5 })
-      );
-      const a = (i / 5) * Math.PI * 2;
-      petal.position.set(Math.cos(a) * 0.15, 0.2, Math.sin(a) * 0.15);
-      head.add(petal);
-    }
-  }
-}
-
-function buildGlasses(head, kind, dark) {
-  if (kind === "none") return;
-  const g = new THREE.Group();
-  g.position.set(0, 0.09, 0.12);
-  head.add(g);
-  if (kind === "round") {
-    for (const x of [-0.05, 0.05]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.006, 6, 12), dark);
-      ring.position.set(x, 0, 0);
-      g.add(ring);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.028, 12), dark);
-      lens.position.set(x, 0, 0.002);
-      g.add(lens);
-    }
-  } else if (kind === "wayfarer") {
-    for (const x of [-0.05, 0.05]) {
-      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.04, 0.01), dark);
-      lens.position.set(x, 0, 0);
-      g.add(lens);
-    }
-  } else {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.012), dark);
-    g.add(bar);
-    const lensMat = new THREE.MeshStandardMaterial({ color: 0x16324f, roughness: 0.15, metalness: 0.2 });
-    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.032, 0.008), lensMat);
-    lens.position.z = 0.006;
-    g.add(lens);
-  }
-}
-
-function buildSuit(bones, suit, suitMat, accent) {
-  const trunks = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.15, 0.16, 14), suitMat);
-  trunks.position.y = -0.02;
-  bones.hips.add(trunks);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 14), accent);
-  band.position.y = 0.06;
-  bones.hips.add(band);
-  if (suit === "trunks") return;
-  const top = new THREE.Mesh(new THREE.CapsuleGeometry(0.155, 0.16, 4, 8), suitMat);
-  top.position.y = 0.04;
-  bones.torso.add(top);
-  if (suit === "rash") {
-    for (const arm of [bones.armL, bones.armR]) {
-      const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.1, 3, 6), suitMat);
-      sleeve.position.y = -0.08;
-      arm.add(sleeve);
-    }
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.18), accent);
-    stripe.position.set(0, 0.08, 0.04);
-    bones.torso.add(stripe);
-  } else {
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.012, 6, 14), accent);
-    belt.rotation.x = Math.PI / 2;
-    belt.position.y = -0.08;
-    bones.torso.add(belt);
-  }
 }
 
 function address(b) {

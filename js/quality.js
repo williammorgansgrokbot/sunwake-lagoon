@@ -20,6 +20,9 @@ export const PRESETS = {
     fish: false,
     contact: false,
     chevrons: 6,
+    detail: false,
+    normalScale: 0.35,
+    frondShadow: false,
   },
   med: {
     dprCap: 1,
@@ -37,6 +40,9 @@ export const PRESETS = {
     fish: true,
     contact: true,
     chevrons: 10,
+    detail: true,
+    normalScale: 0.85,
+    frondShadow: false,
   },
   high: {
     dprCap: 1.6,
@@ -54,6 +60,9 @@ export const PRESETS = {
     fish: true,
     contact: true,
     chevrons: 12,
+    detail: true,
+    normalScale: 1.15,
+    frondShadow: true,
   },
 };
 

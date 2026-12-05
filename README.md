@@ -12,7 +12,7 @@ From this folder:
 python3 -m http.server 5173
 ```
 
-Then open [http://127.0.0.1:5173](http://127.0.0.1:5173). There is no build step. `index.html` loads vendored Three.js r160.
+Then open [http://127.0.0.1:5173](http://127.0.0.1:5173). There is no build step. `index.html` loads vendored Three.js r160. Prop meshes are GLBs in `assets/models`. Texture credits are in `CREDITS.md`.
 
 ## This hole
 

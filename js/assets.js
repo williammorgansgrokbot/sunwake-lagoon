@@ -1,0 +1,162 @@
+import * as THREE from "three";
+import { GLTFLoader } from "../vendor/three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "../vendor/three/addons/libs/meshopt_decoder.module.js";
+import { createGeneratedTextures } from "./textures.js";
+
+const texLoader = new THREE.TextureLoader();
+
+function configure(tex, color) {
+  tex.colorSpace = color ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function loadTex(url, color) {
+  return texLoader.loadAsync(url).then((tex) => configure(tex, color));
+}
+
+export async function loadTextures() {
+  const gen = createGeneratedTextures();
+  const [
+    sand,
+    sandNormal,
+    turf,
+    turfNormal,
+    rock,
+    rockNormal,
+    bark,
+    barkNormal,
+    wood,
+    woodNormal,
+    thatch,
+    thatchNormal,
+    leaf,
+    grass,
+  ] = await Promise.all([
+    loadTex("./assets/textures/cc0/coast_sand_01_diff.jpg", true),
+    loadTex("./assets/textures/cc0/coast_sand_01_nor.jpg", false),
+    loadTex("./assets/textures/cc0/grass_ground_diff.jpg", true),
+    loadTex("./assets/textures/cc0/grass_ground_nor.jpg", false),
+    loadTex("./assets/textures/cc0/rock_boulder_dry_diff.jpg", true),
+    loadTex("./assets/textures/cc0/rock_boulder_dry_nor.jpg", false),
+    loadTex("./assets/textures/cc0/palm_tree_bark_diff.jpg", true),
+    loadTex("./assets/textures/cc0/palm_tree_bark_nor.jpg", false),
+    loadTex("./assets/textures/cc0/wood_floor_deck_diff.jpg", true),
+    loadTex("./assets/textures/cc0/wood_floor_deck_nor.jpg", false),
+    loadTex("./assets/textures/cc0/thatch_roof_angled_diff.jpg", true),
+    loadTex("./assets/textures/cc0/thatch_roof_angled_nor.jpg", false),
+    loadTex("./assets/textures/frond.png", true),
+    loadTex("./assets/textures/grass.png", true),
+  ]);
+  leaf.wrapS = leaf.wrapT = THREE.ClampToEdgeWrapping;
+  grass.wrapS = grass.wrapT = THREE.ClampToEdgeWrapping;
+  return {
+    ...gen,
+    sand,
+    sandNormal,
+    turf,
+    turfNormal,
+    rock,
+    rockNormal,
+    bark,
+    barkNormal,
+    wood,
+    woodNormal,
+    thatch,
+    thatchNormal,
+    leaf,
+    grass,
+  };
+}
+
+async function loadGLB(url) {
+  await MeshoptDecoder.ready;
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.loadAsync(url);
+  return gltf.scene;
+}
+
+export async function loadModels() {
+  const [park, avatar] = await Promise.all([
+    loadGLB("./assets/models/park.glb"),
+    loadGLB("./assets/models/avatar.glb"),
+  ]);
+  return { park, avatar };
+}
+
+export function bindPark(park, textures) {
+  const fiber = new THREE.MeshPhysicalMaterial({
+    name: "Fiberglass",
+    color: 0xf4fffb,
+    roughness: 0.16,
+    metalness: 0.02,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.12,
+    vertexColors: true,
+    envMapIntensity: 0.45,
+    side: THREE.DoubleSide,
+  });
+  const seen = new Set();
+  park.traverse((obj) => {
+    if (!obj.isMesh || !obj.material || seen.has(obj.material)) return;
+    const mat = obj.material;
+    seen.add(mat);
+    const name = mat.name;
+    const apply = (map, normal, rough) => {
+      if (map) mat.map = map;
+      if (normal) {
+        mat.normalMap = normal;
+        mat.normalScale = new THREE.Vector2(0.85, 0.85);
+      }
+      if (rough != null) mat.roughness = rough;
+      mat.needsUpdate = true;
+    };
+    if (name === "Rock") apply(textures.rock, textures.rockNormal, 0.84);
+    else if (name === "Bark") apply(textures.bark, textures.barkNormal, 0.86);
+    else if (name === "Wood") apply(textures.wood, textures.woodNormal, 0.62);
+    else if (name === "Thatch") apply(textures.thatch, textures.thatchNormal, 0.9);
+    else if (name === "Leaf") {
+      apply(textures.leaf, null, 0.62);
+      mat.alphaTest = 0.42;
+      mat.side = THREE.DoubleSide;
+    } else if (name === "Grass") {
+      apply(textures.grass, null, 0.75);
+      mat.alphaTest = 0.4;
+      mat.side = THREE.DoubleSide;
+      mat.color.set(0x9dce78);
+    } else if (name === "Coral") {
+      mat.normalMap = textures.rockNormal;
+      mat.normalScale = new THREE.Vector2(0.2, 0.2);
+      mat.roughness = 0.5;
+      mat.needsUpdate = true;
+    } else if (name === "Fan") {
+      mat.vertexColors = true;
+      mat.side = THREE.DoubleSide;
+      mat.roughness = 0.48;
+      mat.color.set(0xffffff);
+    } else if (name === "Slide") {
+      const slide = fiber.clone();
+      slide.name = "Slide";
+      slide.color.set(0x15d0c4);
+      slide.vertexColors = false;
+      obj.material = slide;
+    } else if (name === "Fiberglass") obj.material = fiber;
+  });
+  park.traverse((obj) => {
+    if (!obj.isMesh || !obj.material) return;
+    if (obj.material.name === "Fiberglass" && obj.material !== fiber) obj.material = fiber;
+    if (obj.material.name === "Slide" && !obj.material.isMeshPhysicalMaterial) {
+      const slide = fiber.clone();
+      slide.name = "Slide";
+      slide.color.set(0x15d0c4);
+      slide.vertexColors = false;
+      obj.material = slide;
+    }
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
+}

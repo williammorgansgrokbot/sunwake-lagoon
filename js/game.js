@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { HOLES, STROKE_CAP } from "./course.js";
 import { CUP, TEE, WATER_Y, groundHeight } from "./hole.js";
 import { FL, TEE_LINE, createBall, previewShot, resetBall, stepBall, stroke, suggestLine } from "./sim.js";
-import { ballHex, createAvatar, defaultLook } from "./avatar.js";
-import { createTextures } from "./textures.js";
+import { ballHex, createAvatar, defaultLook, setAvatarTemplate } from "./avatar.js";
+import { bindPark, loadModels, loadTextures } from "./assets.js";
 import { createMaterials } from "./materials.js";
 import { createWorld, updateAim } from "./world.js";
 import { createWater } from "./water.js";
@@ -17,7 +17,7 @@ const HOLE = HOLES[3];
 const DT = 1 / 90;
 const PREVIEW = new Float32Array(180);
 
-export function createGame(canvas) {
+export async function createGame(canvas) {
   const settings = loadSettings();
   const quality = createQuality(settings);
   const audio = createAudio();
@@ -50,14 +50,17 @@ export function createGame(canvas) {
   sun.shadow.normalBias = 0.045;
   sun.shadow.mapSize.set(2048, 2048);
   scene.add(sun, sun.target);
-  scene.add(new THREE.HemisphereLight(0xc5e4ff, 0xf0c998, 0.7));
+  scene.add(new THREE.HemisphereLight(0xc5e4ff, 0xf4e6c4, 0.7));
   const fill = new THREE.DirectionalLight(0xd6ecff, 0.32);
   fill.position.set(-14, 10, -8);
   scene.add(fill);
 
-  const textures = createTextures();
+  const textures = await loadTextures();
   const mats = createMaterials(textures);
-  const world = createWorld(scene, mats, textures);
+  const models = await loadModels();
+  bindPark(models.park, textures);
+  setAvatarTemplate(models.avatar);
+  const world = createWorld(scene, mats, textures, models.park);
   const water = createWater(renderer);
   scene.add(water.mesh);
   water.setSun(sun.position);
@@ -801,6 +804,13 @@ export function createGame(canvas) {
           orbit.phi = 1.02;
           orbit.theta = -0.55;
         },
+        frameProps() {
+          userCam = true;
+          orbit.target.set(0.15, 0.7, 0.35);
+          orbit.radius = 4.6;
+          orbit.phi = 1.12;
+          orbit.theta = 0.85;
+        },
         holdAim(p = 0.66) {
           if (state !== "aim") return false;
           power = p;
@@ -850,9 +860,9 @@ export function createGame(canvas) {
 
 function awaitTier(mode) {
   const table = {
-    low: { dprCap: 1, renderScale: 0.75, shadow: 1024, shadowEvery: 2, shadowRadius: 1, soft: false, reflectionScale: 0.34, refraction: false, refractionScale: 0, caustics: 0, bloom: 0, splashes: 8, fish: false, contact: false, chevrons: 6 },
-    med: { dprCap: 1, renderScale: 1, shadow: 2048, shadowEvery: 2, shadowRadius: 2, soft: true, reflectionScale: 0.5, refraction: true, refractionScale: 0.5, caustics: 0.72, bloom: 0.2, splashes: 16, fish: true, contact: true, chevrons: 10 },
-    high: { dprCap: 1.6, renderScale: 1, shadow: 2048, shadowEvery: 1, shadowRadius: 3.2, soft: true, reflectionScale: 0.85, refraction: true, refractionScale: 0.85, caustics: 1, bloom: 0.32, splashes: 28, fish: true, contact: true, chevrons: 12 },
+    low: { dprCap: 1, renderScale: 0.75, shadow: 1024, shadowEvery: 2, shadowRadius: 1, soft: false, reflectionScale: 0.34, refraction: false, refractionScale: 0, caustics: 0, bloom: 0, splashes: 8, fish: false, contact: false, chevrons: 6, detail: false, normalScale: 0.35, frondShadow: false },
+    med: { dprCap: 1, renderScale: 1, shadow: 2048, shadowEvery: 2, shadowRadius: 2, soft: true, reflectionScale: 0.5, refraction: true, refractionScale: 0.5, caustics: 0.72, bloom: 0.2, splashes: 16, fish: true, contact: true, chevrons: 10, detail: true, normalScale: 0.85, frondShadow: false },
+    high: { dprCap: 1.6, renderScale: 1, shadow: 2048, shadowEvery: 1, shadowRadius: 3.2, soft: true, reflectionScale: 0.85, refraction: true, refractionScale: 0.85, caustics: 1, bloom: 0.32, splashes: 28, fish: true, contact: true, chevrons: 12, detail: true, normalScale: 1.15, frondShadow: true },
   };
   return table[mode];
 }

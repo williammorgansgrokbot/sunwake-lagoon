@@ -4,7 +4,7 @@ const canvas = document.getElementById("c");
 const boot = document.getElementById("boot");
 
 try {
-  const game = createGame(canvas);
+  const game = await createGame(canvas);
   window.__SUNWAKE__ = game.debug();
   if (boot) boot.classList.add("hidden");
 } catch (err) {
