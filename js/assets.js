@@ -79,11 +79,12 @@ async function loadGLB(url) {
 }
 
 export async function loadModels() {
-  const [park, avatar] = await Promise.all([
+  const [park, avatar, pirate] = await Promise.all([
     loadGLB("./assets/models/park.glb"),
     loadGLB("./assets/models/avatar.glb"),
+    loadGLB("./assets/models/pirate.glb"),
   ]);
-  return { park, avatar };
+  return { park, avatar, pirate };
 }
 
 export function bindPark(park, textures) {
@@ -131,6 +132,25 @@ export function bindPark(park, textures) {
       mat.normalScale = new THREE.Vector2(0.2, 0.2);
       mat.roughness = 0.5;
       mat.needsUpdate = true;
+    } else if (name === "Iron") {
+      mat.color.set(0x2a3036);
+      mat.metalness = 0.62;
+      mat.roughness = 0.34;
+    } else if (name === "Gold") {
+      mat.color.set(0xffc94a);
+      mat.metalness = 0.78;
+      mat.roughness = 0.26;
+    } else if (name === "Sail") {
+      mat.color.set(0xfff6ea);
+      mat.side = THREE.DoubleSide;
+      mat.roughness = 0.72;
+    } else if (name === "Flag") {
+      mat.map = textures.flagPirate;
+      mat.color.set(0xffffff);
+      mat.side = THREE.DoubleSide;
+    } else if (name === "RockWall") {
+      apply(textures.rock, textures.rockNormal, 0.84);
+      mat.color.set(0xffd2a4);
     } else if (name === "Fan") {
       mat.vertexColors = true;
       mat.side = THREE.DoubleSide;

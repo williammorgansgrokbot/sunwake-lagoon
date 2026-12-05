@@ -6,7 +6,7 @@ export function createUI(root, handlers) {
     <div id="title" class="veil">
       <div>
         <h1 class="logo"><span>Sunwake</span><span>Lagoon</span></h1>
-        <p class="perks">18 holes · pass-and-play · lush water</p>
+        <p class="perks">18 holes · Pirate Cove · Skull Mountain</p>
         <button class="btn primary wide" id="start">Tap to start</button>
         <div class="row" style="justify-content:center;margin-top:12px">
           <button class="text-btn" id="title-mute">Mute</button>
@@ -17,7 +17,7 @@ export function createUI(root, handlers) {
     <div id="setup" class="sheet hidden"></div>
     <div id="hud" class="hidden">
       <div class="topbar">
-        <div class="hole-chip"><b id="hole-name">4 · Atoll Current</b><span id="hole-par">Par 3 · Coral Atoll</span></div>
+        <div class="hole-chip"><b id="hole-name">4 · Atoll Current</b><span id="hole-par">Par 3 · Pirate Cove</span></div>
         <div class="spacer"></div>
         <div class="who"><b id="who-name">Player 1</b><span id="who-meta">Stroke 1</span><div class="dots" id="stroke-dots"></div></div>
         <button class="icon-btn" id="btn-card" aria-label="Scorecard">☰</button>
@@ -37,6 +37,11 @@ export function createUI(root, handlers) {
     <div id="card" class="sheet hidden"></div>
     <div id="pause" class="panel center hidden"></div>
     <div id="toast" class="toast hidden"></div>
+    <div id="letterbox" class="hidden">
+      <div class="letter top"></div>
+      <div class="letter bot"></div>
+      <p class="cut-caption" id="cut-caption">Tap to skip</p>
+    </div>
     <div id="fps"></div>
   `;
 
@@ -74,6 +79,15 @@ export function createUI(root, handlers) {
       $(id).classList.remove("hidden");
     },
     showTitle() { this.show("#title"); },
+    showCutscene(caption) {
+      this.show("#hud");
+      $("#hud").classList.add("hidden");
+      $("#letterbox").classList.remove("hidden");
+      $("#cut-caption").textContent = caption || "Tap to skip";
+    },
+    hideCutscene() {
+      $("#letterbox").classList.add("hidden");
+    },
     showHUD() { this.show("#hud"); },
     setSkip(on) { $("#btn-skip").classList.toggle("hidden", !on); },
     setHud(info) {
@@ -179,7 +193,7 @@ export function createUI(root, handlers) {
       const host = $("#card");
       host.innerHTML = "";
       host.append(el("h2", "Scorecard"));
-      host.append(el("p", "Only Atoll Current is open. The rest of the park is on its way.", "note"));
+      host.append(el("p", "Only Atoll Current is open. The rest of Pirate Cove and Skull Mountain is still being built.", "note"));
       const scroll = el("div", "", "card-scroll");
       const table = document.createElement("table");
       table.className = "card";
@@ -229,7 +243,7 @@ export function createUI(root, handlers) {
         again.className = "btn primary";
         row.append(again);
       }
-      const close = button(model.canReplay ? "Back to the beach" : "Close", () => handlers.closeCard());
+      const close = button(model.canReplay ? "Back to the cove" : "Close", () => handlers.closeCard());
       close.className = "btn";
       row.append(close);
       host.append(row);

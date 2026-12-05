@@ -284,6 +284,29 @@ table.card .over { color: #d4533e; }
   display: none;
 }
 
+#letterbox { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.letter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 12vh;
+  background: #120c09;
+}
+.letter.top { top: 0; }
+.letter.bot { bottom: 0; }
+.cut-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(12vh + 8px);
+  margin: 0;
+  text-align: center;
+  color: rgba(255, 244, 220, 0.92);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
 .hidden { display: none !important; }
 
 @media (min-width: 860px) {

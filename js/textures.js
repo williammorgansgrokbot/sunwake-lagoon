@@ -16,6 +16,7 @@ export function createGeneratedTextures() {
     foam: foamTex(),
     flag: flagTex(),
     sign: signTex(),
+    flagPirate: pirateFlag(),
   };
 }
 
@@ -56,6 +57,32 @@ function flagTex() {
   return t;
 }
 
+function pirateFlag() {
+  const { c, g } = canvas(128, 96);
+  g.fillStyle = "#1a120e";
+  g.fillRect(0, 0, 128, 96);
+  g.strokeStyle = "#fff6e4";
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(28, 78);
+  g.lineTo(100, 22);
+  g.moveTo(100, 78);
+  g.lineTo(28, 22);
+  g.stroke();
+  g.fillStyle = "#fff6e4";
+  g.beginPath();
+  g.arc(64, 46, 16, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#1a120e";
+  g.beginPath();
+  g.arc(58, 44, 3, 0, Math.PI * 2);
+  g.arc(70, 44, 3, 0, Math.PI * 2);
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function signTex() {
   const { c, g } = canvas(512, 320);
   g.fillStyle = "#f3e2c0";
@@ -68,7 +95,7 @@ function signTex() {
   g.fillStyle = "#3a2414";
   g.textAlign = "center";
   g.font = "700 36px Nunito, sans-serif";
-  g.fillText("SUNWAKE LAGOON", 256, 92);
+  g.fillText("PIRATE COVE", 256, 92);
   g.font = "800 120px Fraunces, serif";
   g.fillText("4", 256, 210);
   g.font = "700 28px Nunito, sans-serif";

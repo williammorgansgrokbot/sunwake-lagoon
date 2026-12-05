@@ -50,8 +50,8 @@ export function createMaterials(textures) {
             grade === "sand"
               ? `vec3 swGrain = diffuseColor.rgb;
           float swLuma = dot(swGrain, vec3(0.299, 0.587, 0.114));
-          vec3 swGold = vec3(0.98, 0.92, 0.76) * (0.88 + swLuma * 0.28);
-          diffuseColor.rgb = mix(swGold, swGrain, 0.18);`
+          vec3 swRock = vec3(0.78, 0.52, 0.32) * (0.72 + swLuma * 0.6);
+          diffuseColor.rgb = mix(swRock, swGrain, 0.42);`
               : ""
           }
           float swBelow = smoothstep(0.04, -0.16, vCausticWorld.y - uWaterY);
@@ -65,17 +65,21 @@ export function createMaterials(textures) {
     return mat;
   }
 
+  const rockColor = textures.rock.clone();
+  const rockNormal = textures.rockNormal.clone();
+  rockColor.needsUpdate = true;
+  rockNormal.needsUpdate = true;
   const sand = wet({
     grade: "sand",
     color: 0xffffff,
-    roughness: 0.94,
+    roughness: 0.9,
     vertexColors: true,
-    map: textures.sand,
-    normalMap: textures.sandNormal,
-    normalScale: new THREE.Vector2(0.95, 0.95),
+    map: rockColor,
+    normalMap: rockNormal,
+    normalScale: new THREE.Vector2(0.9, 0.9),
   });
-  if (sand.map) sand.map.repeat.set(8, 8);
-  if (sand.normalMap) sand.normalMap.repeat.set(8, 8);
+  if (sand.map) sand.map.repeat.set(6, 6);
+  if (sand.normalMap) sand.normalMap.repeat.set(6, 6);
 
   const turf = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -93,7 +97,7 @@ export function createMaterials(textures) {
       "#include <color_fragment>",
       `#include <color_fragment>
       float swLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-      diffuseColor.rgb = vec3(0.07, 0.46, 0.14) * (0.55 + swLuma * 1.2);`
+      diffuseColor.rgb = vec3(0.02, 0.62, 0.08) * (0.5 + swLuma * 1.45);`
     );
   };
 

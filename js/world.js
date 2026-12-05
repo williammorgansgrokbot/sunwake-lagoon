@@ -13,10 +13,11 @@ import {
   raftPose,
 } from "./hole.js";
 
+const _splashPos = new THREE.Vector3();
 const _a = { x: 0, y: 0, z: 0, heading: 0, alpha: 1 };
 const _b = { x: 0, y: 0, z: 0 };
 
-export function createWorld(scene, mats, textures, park) {
+export function createWorld(scene, mats, textures, park, pirate) {
   const group = new THREE.Group();
   scene.add(group);
 
@@ -28,6 +29,7 @@ export function createWorld(scene, mats, textures, park) {
   buildCourseEdge(group);
   buildTeeMat(group, mats);
   const mounted = mountPark(group, park, mats, textures);
+  const cove = mountPirate(group, pirate, mats);
   const blow = mounted.blow;
   const rafts = mounted.rafts;
   buildCup(group, mats, textures);
@@ -65,6 +67,8 @@ export function createWorld(scene, mats, textures, park) {
     splashes,
     bubbles,
     blow,
+    cannon: cove.cannon,
+    barrel: cove.barrel,
     setBallColor(hex) {
       ball.material.color.set(hex);
     },
@@ -76,10 +80,14 @@ export function createWorld(scene, mats, textures, park) {
       const ns = tier.normalScale ?? 0.85;
       if (mats.sand.normalScale) mats.sand.normalScale.set(ns, ns);
       if (mats.turf.normalScale) mats.turf.normalScale.set(ns * 0.75, ns * 0.75);
-      park.traverse((obj) => {
-        if (obj.name && obj.name.startsWith("detail_")) obj.visible = tier.detail !== false;
-        if (obj.name === "Frond") obj.castShadow = !!tier.frondShadow;
-      });
+      const dress = (root) => {
+        root.traverse((obj) => {
+          if (obj.name && obj.name.startsWith("detail_")) obj.visible = tier.detail !== false;
+          if (obj.name === "Frond") obj.castShadow = !!tier.frondShadow;
+        });
+      };
+      dress(park);
+      if (pirate) dress(pirate);
     },
     splash(x, z) {
       emit(splashes, x, WATER_Y + 0.02, z, 10, 1.6, 0.05);
@@ -93,6 +101,11 @@ export function createWorld(scene, mats, textures, park) {
       updateFish(fish, time);
       updatePool(splashes, dt, 2.2);
       updatePool(bubbles, dt, 1.1);
+      for (let i = 0; i < cove.splashes.length; i++) {
+        const s = cove.splashes[i];
+        const p = s.getWorldPosition(_splashPos);
+        if (Math.random() < 0.65) emit(splashes, p.x, p.y, p.z, 2, 1.4, 0.06);
+      }
       if (simBall && simBall.wasWet && Math.hypot(simBall.vx, simBall.vz) > 0.4 && Math.random() < 0.4) {
         emit(bubbles, simBall.x, simBall.y + 0.04, simBall.z, 1, 0.4, 0.02);
       }
@@ -124,8 +137,8 @@ function buildSky(scene, sunDir) {
       void main() {
         vec3 dir = normalize(vDir);
         float h = clamp(dir.y, 0.0, 1.0);
-        vec3 col = mix(vec3(0.98, 0.86, 0.72), vec3(0.45, 0.78, 0.96), smoothstep(0.0, 0.22, h));
-        col = mix(col, vec3(0.16, 0.48, 0.9), smoothstep(0.18, 0.8, h));
+        vec3 col = mix(vec3(1.0, 0.78, 0.48), vec3(0.35, 0.78, 0.98), smoothstep(0.0, 0.18, h));
+        col = mix(col, vec3(0.12, 0.48, 0.95), smoothstep(0.16, 0.75, h));
         float sun = pow(max(dot(dir, normalize(uSun)), 0.0), 1400.0);
         float glow = pow(max(dot(dir, normalize(uSun)), 0.0), 8.0);
         col += vec3(1.0, 0.95, 0.82) * sun * 1.4;
@@ -164,9 +177,9 @@ function buildSand(mats) {
     const avg = (groundHeight(x - e, z) + groundHeight(x + e, z) + groundHeight(x, z - e) + groundHeight(x, z + e)) / 4;
     const ao = Math.max(0.45, Math.min(1, 1 - Math.max(0, avg - h) * 3.4));
     const patch = 0.5 + 0.5 * Math.sin(x * 0.31 + 0.4) * Math.cos(z * 0.27);
-    let r = (0.98 + patch * 0.03) * ao;
-    let g = (0.96 + patch * 0.03) * ao;
-    let b = (0.9 + patch * 0.03) * ao;
+    let r = (1.05 + patch * 0.08) * ao;
+    let g = (0.78 + patch * 0.06) * ao;
+    let b = (0.52 + patch * 0.04) * ao;
     if (h < 0.08) {
       const wet = Math.min(1, (0.08 - h) / 0.22);
       r *= 1 - wet * 0.34;
@@ -340,6 +353,72 @@ function mountPark(group, park, mats, textures) {
     blow: { group: park.getObjectByName("Blowhole"), dome: park.getObjectByName("BlowDome") },
     rafts,
   };
+}
+
+function mountPirate(group, pirate, mats) {
+  if (!pirate) return { splashes: [] };
+  enableFalls(pirate, mats.uTime);
+  enableCloth(pirate, mats.uTime);
+  const splashes = [];
+  pirate.traverse((obj) => {
+    if (obj.name === "Splash") splashes.push(obj);
+    if (obj.isMesh) {
+      obj.castShadow = obj.name !== "Waterfall";
+      obj.receiveShadow = true;
+    }
+  });
+  group.add(pirate);
+  return { splashes, cannon: pirate.getObjectByName("CutsceneCannon"), barrel: pirate.getObjectByName("CannonBarrel") };
+}
+
+function enableFalls(root, uTime) {
+  root.traverse((obj) => {
+    if (!obj.isMesh || obj.name !== "Waterfall") return;
+    const mat = obj.material;
+    mat.transparent = true;
+    mat.depthWrite = false;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = uTime;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying vec2 vFall;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFall = uv;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying vec2 vFall;")
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+          float streak = sin((vFall.y * 18.0 - uTime * 3.2) + vFall.x * 12.0);
+          float foam = smoothstep(0.15, 0.85, streak * 0.5 + 0.5);
+          diffuseColor.rgb = mix(vec3(0.35, 0.82, 0.9), vec3(1.0), foam);
+          diffuseColor.a = 0.45 + foam * 0.5;`
+        );
+    };
+    mat.customProgramCacheKey = () => "falls";
+    mat.needsUpdate = true;
+  });
+}
+
+function enableCloth(root, uTime) {
+  const seen = new Set();
+  root.traverse((obj) => {
+    if (!obj.isMesh || (obj.name !== "Sail" && obj.name !== "WakeFlag")) return;
+    if (seen.has(obj.material)) return;
+    seen.add(obj.material);
+    const mat = obj.material;
+    mat.side = THREE.DoubleSide;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = uTime;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime;")
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          transformed.z += sin(uTime * 1.6 + position.y * 3.0) * 0.04 * uv.x;`
+        );
+    };
+    mat.customProgramCacheKey = () => "cloth";
+    mat.needsUpdate = true;
+  });
 }
 
 function enableSway(root, uTime) {

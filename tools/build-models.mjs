@@ -23,6 +23,7 @@ import {
 
 const OUT_PARK = new URL("../assets/models/park.raw.glb", import.meta.url);
 const OUT_AVATAR = new URL("../assets/models/avatar.raw.glb", import.meta.url);
+const OUT_PIRATE = new URL("../assets/models/pirate.raw.glb", import.meta.url);
 
 function M(name, color, roughness = 0.7, opts = {}) {
   return new THREE.MeshStandardMaterial({
@@ -1102,8 +1103,361 @@ async function writeDoc(object, url) {
   console.log("wrote", path);
 }
 
+const ironMat = M("Iron", 0x2c3136, 0.38, { metal: 0.62 });
+const sailMat = M("Sail", 0xfff4df, 0.72, { double: true });
+const flagMat = M("Flag", 0x1a120e, 0.7, { double: true });
+const goldMat = M("Gold", 0xffc94a, 0.32, { metal: 0.72 });
+const wallMat = M("RockWall", 0xffe0c2, 0.86);
+
+function hullGeo() {
+  const geo = new THREE.BoxGeometry(6.4, 1.25, 2.05, 16, 3, 8);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const z = p.getZ(i);
+    const nx = x / 3.2;
+    const bow = Math.pow(Math.max(0, nx), 1.45);
+    const stern = Math.pow(Math.max(0, -nx), 1.15);
+    const taper = 1 - bow * 0.82 - stern * 0.22;
+    const bottom = y < 0 ? 0.55 + 0.45 * taper : 1;
+    p.setXYZ(i, x + bow * 0.35, Math.min(0.42, y * bottom) + bow * 0.55, z * taper);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function rockWallGeo() {
+  const geo = new THREE.BoxGeometry(1.55, 0.72, 0.48, 8, 4, 3);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const z = p.getZ(i);
+    const n = Math.sin(x * 4.2) * Math.cos(y * 6.1) * Math.sin(z * 5.4);
+    p.setXYZ(i, x * (1 + n * 0.08), y * (0.85 + n * 0.18) + 0.1, z * (1 + Math.abs(n) * 0.25));
+  }
+  boxUV(geo, 0.8);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function woodWallGeo() {
+  const g = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.16, 0.08), woodMat);
+    plank.position.y = 0.12 + i * 0.18;
+    g.add(plank);
+  }
+  const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 8), barkMat);
+  postL.position.set(-0.62, 0.4, 0);
+  const postR = postL.clone();
+  postR.position.x = 0.62;
+  const rope = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 6, 10), ropeMat);
+  rope.position.set(-0.62, 0.55, 0);
+  rope.rotation.x = Math.PI / 2;
+  g.add(postL, postR, rope);
+  return g;
+}
+
+function shipProto() {
+  const g = new THREE.Group();
+  g.name = "Ship";
+  const hull = new THREE.Mesh(hullGeo(), woodMat);
+  hull.position.y = 0.15;
+  g.add(hull);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.08, 1.35), woodMat);
+  deck.position.set(-0.15, 0.62, 0);
+  g.add(deck);
+  for (const [x, h] of [[0.55, 3.1], [-1.35, 2.45]]) {
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, h, 10), barkMat);
+    mast.position.set(x, 0.7 + h / 2, 0);
+    g.add(mast);
+    const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), barkMat);
+    yard.rotation.z = Math.PI / 2;
+    yard.position.set(x, 0.7 + h * 0.72, 0);
+    g.add(yard);
+    const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.35, h * 0.42, 1, 4), sailMat);
+    sail.name = "Sail";
+    sail.position.set(x, 0.7 + h * 0.55, 0.02);
+    g.add(sail);
+  }
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.28), flagMat);
+  flag.name = "WakeFlag";
+  flag.position.set(0.78, 3.85, 0);
+  g.add(flag);
+  const bow = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 6), barkMat);
+  bow.rotation.z = Math.PI / 2.4;
+  bow.position.set(3.15, 0.85, 0);
+  g.add(bow);
+  return g;
+}
+
+function cannonProto(name) {
+  const g = new THREE.Group();
+  g.name = name;
+  const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.42), woodMat);
+  carriage.position.y = 0.28;
+  g.add(carriage);
+  for (const x of [-0.28, 0.28]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 14), woodMat);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(x, 0.16, 0);
+    g.add(wheel);
+  }
+  const barrelPivot = new THREE.Group();
+  barrelPivot.name = name === "CutsceneCannon" ? "CannonBarrel" : "Barrel";
+  barrelPivot.position.set(0, 0.42, 0);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.85, 14), ironMat);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.z = -0.28;
+  barrelPivot.add(barrel);
+  g.add(barrelPivot);
+  return g;
+}
+
+function barrelProto() {
+  const g = new THREE.Group();
+  g.name = "Barrel";
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.48, 14), woodMat);
+  body.position.y = 0.26;
+  g.add(body);
+  for (const y of [0.12, 0.4]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.015, 6, 14), ironMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = y;
+    g.add(ring);
+  }
+  return g;
+}
+
+function chestProto() {
+  const g = new THREE.Group();
+  g.name = "Chest";
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.3), woodMat);
+  box.position.y = 0.16;
+  g.add(box);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.1, 0.32), goldMat);
+  lid.position.y = 0.32;
+  g.add(lid);
+  return g;
+}
+
+function crateProto() {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), woodMat);
+  mesh.name = "Crate";
+  mesh.position.y = 0.2;
+  return mesh;
+}
+
+function anchorProto() {
+  const g = new THREE.Group();
+  g.name = "Anchor";
+  const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 8), ironMat);
+  shank.position.y = 0.4;
+  const stock = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), ironMat);
+  stock.rotation.z = Math.PI / 2;
+  stock.position.y = 0.7;
+  const arm = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.03, 6, 10, Math.PI), ironMat);
+  arm.rotation.x = Math.PI;
+  arm.position.y = 0.12;
+  g.add(shank, stock, arm);
+  return g;
+}
+
+function pilingProto() {
+  const g = new THREE.Group();
+  g.name = "Piling";
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.35, 12), barkMat);
+  post.position.y = 0.55;
+  const rope = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.02, 6, 12), ropeMat);
+  rope.rotation.x = Math.PI / 2;
+  rope.position.y = 0.7;
+  const rope2 = rope.clone();
+  rope2.position.y = 0.95;
+  g.add(post, rope, rope2);
+  return g;
+}
+
+function caveProto() {
+  const g = new THREE.Group();
+  g.name = "SkullCave";
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.38, 12, 18, Math.PI), wallMat);
+  arch.position.y = 0.7;
+  g.add(arch);
+  const mouth = new THREE.Mesh(
+    new THREE.CircleGeometry(0.62, 16),
+    new THREE.MeshStandardMaterial({ name: "CaveDark", color: 0x1a120e, roughness: 1 })
+  );
+  mouth.position.set(0, 0.62, -0.05);
+  g.add(mouth);
+  return g;
+}
+
+function fernProto() {
+  const g = new THREE.Group();
+  g.name = "detail_fern";
+  const geo = new THREE.PlaneGeometry(0.45, 0.7);
+  geo.translate(0, 0.35, 0);
+  for (let i = 0; i < 3; i++) {
+    const leaf = new THREE.Mesh(geo, leafMat);
+    leaf.rotation.y = (i / 3) * Math.PI;
+    leaf.rotation.z = -0.4;
+    g.add(leaf);
+  }
+  return g;
+}
+
+function fallsProto(height) {
+  const g = new THREE.Group();
+  g.name = "Falls";
+  const sheet = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.25, height, 1, 10),
+    new THREE.MeshStandardMaterial({
+      name: "Falls",
+      color: 0xe9fbff,
+      roughness: 0.12,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+    })
+  );
+  sheet.name = "Waterfall";
+  sheet.position.y = height * 0.5;
+  g.add(sheet);
+  const lip = new THREE.Mesh(rockWallGeo(), wallMat);
+  lip.position.y = height - 0.1;
+  lip.scale.set(1.1, 0.45, 0.7);
+  g.add(lip);
+  const splash = new THREE.Group();
+  splash.name = "Splash";
+  splash.position.set(0, 0.08, 0.15);
+  g.add(splash);
+  return g;
+}
+
+function buildPirate() {
+  const root = new THREE.Group();
+  root.name = "pirate";
+  const ship = shipProto();
+  ship.position.set(-7.1, Math.max(0.05, groundHeight(-7.1, 1.1)) - 0.15, 1.1);
+  ship.rotation.y = 1.15;
+  root.add(ship);
+
+  const hero = cannonProto("CutsceneCannon");
+  hero.position.set(2.55, groundHeight(2.55, 6.2), 6.2);
+  hero.lookAt(-0.4, hero.position.y + 0.2, 1.5);
+  root.add(hero);
+  const cannon2 = cannonProto("Cannon");
+  cannon2.position.set(5.4, groundHeight(5.4, -1.2), -1.2);
+  cannon2.rotation.y = -0.8;
+  root.add(cannon2);
+
+  const barrel = barrelProto();
+  const chest = chestProto();
+  const crate = crateProto();
+  const spots = [
+    [3.4, 4.6, barrel],
+    [3.7, 4.35, barrel],
+    [4.8, 3.4, chest],
+    [5.1, 3.15, crate],
+    [-5.6, 2.4, barrel],
+    [-6.2, -2.2, chest],
+    [6.4, 1.2, crate],
+  ];
+  for (const [x, z, proto] of spots) {
+    const mesh = proto.clone(true);
+    mesh.position.set(x, groundHeight(x, z), z);
+    mesh.rotation.y = x * 0.4;
+    root.add(mesh);
+  }
+
+  const anchor = anchorProto();
+  anchor.position.set(-5.4, groundHeight(-5.4, 2.6), 2.6);
+  anchor.rotation.z = 0.4;
+  root.add(anchor);
+
+  const piling = pilingProto();
+  for (const [x, z] of [[-1.7, 7.2], [1.7, 7.2], [6.2, 2.4], [-6.6, -0.4], [4.2, -4.6]]) {
+    const p = piling.clone(true);
+    p.position.set(x, groundHeight(x, z) - 0.15, z);
+    root.add(p);
+  }
+
+  const cave = caveProto();
+  cave.position.set(1.5, groundHeight(1.5, -6.6), -6.6);
+  cave.rotation.y = 0.4;
+  root.add(cave);
+
+  const wood = woodWallGeo();
+  const rock = new THREE.Mesh(rockWallGeo(), wallMat);
+  rock.name = "RockWall";
+  for (let i = 0; i < 26; i++) {
+    const a = -2.4 + i * 0.2;
+    const r = 6.35;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (z > 4.6 && Math.abs(x) < 2.4) continue;
+    const h = groundHeight(x, z);
+    if (h < 0.04) continue;
+    const wall = i % 2 === 0 ? wood.clone(true) : rock.clone(true);
+    wall.position.set(x, h, z);
+    wall.rotation.y = -a + Math.PI / 2;
+    wall.scale.setScalar(0.85 + (i % 3) * 0.12);
+    root.add(wall);
+  }
+
+  const fern = fernProto();
+  const fernSpots = [
+    [4.2, 5.2], [5.5, 4.2], [6.8, 3.2], [-6.8, 3.4], [-5.2, -3.2],
+    [2.2, -6.2], [6.2, -2.4], [-3.4, 6.4], [7.2, 0.4], [-7.2, -1.6],
+    [3.2, 2.8], [-2.8, -5.6],
+  ];
+  for (let i = 0; i < fernSpots.length; i++) {
+    const x = fernSpots[i][0];
+    const z = fernSpots[i][1];
+    const f = fern.clone(true);
+    f.position.set(x, groundHeight(x, z), z);
+    f.rotation.y = i;
+    f.scale.setScalar(0.8 + (i % 4) * 0.2);
+    root.add(f);
+  }
+
+  const flowerColors = [0xff4d8d, 0xc86bff, 0xffd23f, 0xff6b6b];
+  for (let i = 0; i < 16; i++) {
+    const a = i * 0.9;
+    const rad = 6.8 + (i % 3) * 0.45;
+    const x = Math.cos(a) * rad;
+    const z = Math.sin(a) * rad;
+    if (groundHeight(x, z) < 0.05) continue;
+    const bloom = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 10, 8),
+      M(`Bloom${i % 4}`, flowerColors[i % 4], 0.45)
+    );
+    bloom.name = "detail_bloom";
+    bloom.position.set(x, groundHeight(x, z) + 0.12, z);
+    root.add(bloom);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 5), stemMat);
+    stem.position.set(x, groundHeight(x, z) + 0.06, z);
+    stem.name = "detail_bloom";
+    root.add(stem);
+  }
+
+  const fallsA = fallsProto(1.7);
+  fallsA.position.set(3.6, groundHeight(3.6, -5.6), -5.6);
+  fallsA.rotation.y = 0.6;
+  root.add(fallsA);
+  const fallsB = fallsProto(1.35);
+  fallsB.position.set(-6.4, groundHeight(-6.4, -2.8), -2.8);
+  fallsB.rotation.y = -0.9;
+  root.add(fallsB);
+  return root;
+}
+
 const park = buildPark();
 const avatar = buildAvatar();
+const pirate = buildPirate();
 await writeDoc(park, OUT_PARK);
 await writeDoc(avatar, OUT_AVATAR);
-console.log("park children", park.children.length);
+await writeDoc(pirate, OUT_PIRATE);
+console.log("park children", park.children.length, "pirate", pirate.children.length);

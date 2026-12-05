@@ -50,7 +50,7 @@ export async function createGame(canvas) {
   sun.shadow.normalBias = 0.045;
   sun.shadow.mapSize.set(2048, 2048);
   scene.add(sun, sun.target);
-  scene.add(new THREE.HemisphereLight(0xc5e4ff, 0xf4e6c4, 0.7));
+  scene.add(new THREE.HemisphereLight(0xd7f3ff, 0xe8b56a, 0.85));
   const fill = new THREE.DirectionalLight(0xd6ecff, 0.32);
   fill.position.set(-14, 10, -8);
   scene.add(fill);
@@ -59,8 +59,17 @@ export async function createGame(canvas) {
   const mats = createMaterials(textures);
   const models = await loadModels();
   bindPark(models.park, textures);
+  bindPark(models.pirate, textures);
   setAvatarTemplate(models.avatar);
-  const world = createWorld(scene, mats, textures, models.park);
+  const world = createWorld(scene, mats, textures, models.park, models.pirate);
+  const shotBall = new THREE.Mesh(
+    new THREE.SphereGeometry(0.09, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0xffd56a, metalness: 0.35, roughness: 0.32 })
+  );
+  shotBall.visible = false;
+  scene.add(shotBall);
+  const muzzle = new THREE.Vector3(2.2, 1.05, 5.5);
+  const shotEnd = new THREE.Vector3(-0.3, 1.3, -1.4);
   const water = createWater(renderer);
   scene.add(water.mesh);
   water.setSun(sun.position);
@@ -91,6 +100,8 @@ export async function createGame(canvas) {
   let userCam = false;
   let flyT = 0;
   let celebrateT = 0;
+  let cutsceneT = 0;
+  let cutscenePlayed = false;
   let attractWait = 0;
   let time = 1.4;
   let last = performance.now();
@@ -295,6 +306,9 @@ export async function createGame(canvas) {
     round.turn = 0;
     strokes = 0;
     holed = false;
+    cutscenePlayed = false;
+    shotBall.visible = false;
+    ui.hideCutscene();
     resetBall(ball);
     userCam = false;
     applyDefaultFrame();
@@ -384,10 +398,32 @@ export async function createGame(canvas) {
     if (round.turn + 1 < round.players.length) {
       round.turn += 1;
       beginTurn(false);
+    } else if (!cutscenePlayed && HOLE.cutscene) {
+      startCutscene();
     } else {
       stateBefore = "title";
       openCard(true);
     }
+  }
+
+  function startCutscene() {
+    state = "cutscene";
+    cutsceneT = 0;
+    cutscenePlayed = true;
+    userCam = true;
+    shotBall.visible = true;
+    if (world.barrel) world.barrel.rotation.x = 0;
+    ui.showCutscene("Tap or press any key to skip");
+  }
+
+  function finishCutscene() {
+    if (state !== "cutscene") return;
+    state = "card";
+    shotBall.visible = false;
+    ui.hideCutscene();
+    if (world.barrel) world.barrel.rotation.x = 0;
+    stateBefore = "title";
+    openCard(true);
   }
 
   function openCard(end) {
@@ -515,6 +551,13 @@ export async function createGame(canvas) {
 
   function handleInput(dt) {
     input.pollGamepad();
+    if (state === "cutscene") {
+      const aim = input.consumeAim();
+      input.consumeActions();
+      input.consumeMotion();
+      if (aim || input.held.size > 0) finishCutscene();
+      return;
+    }
     const actions = input.consumeActions();
     for (const action of actions) {
       if (action === "quality") {
@@ -681,6 +724,35 @@ export async function createGame(canvas) {
         orbit.theta = p.group.rotation.y + 2.4;
       }
       if (celebrateT > 2.6) advance();
+    } else if (state === "cutscene") {
+      const dur = reduceMotion ? 4.2 : 6.4;
+      cutsceneT += dt;
+      const u = Math.min(1, cutsceneT / dur);
+      if (world.barrel) {
+        world.barrel.updateWorldMatrix(true, false);
+        world.barrel.getWorldPosition(muzzle);
+      }
+      const flight = Math.min(1, Math.max(0, (u - 0.22) / 0.68));
+      const ease = flight * flight * (3 - 2 * flight);
+      const arc = Math.sin(flight * Math.PI) * 2.6;
+      shotBall.position.set(
+        muzzle.x + (shotEnd.x - muzzle.x) * ease,
+        muzzle.y + (shotEnd.y - muzzle.y) * ease + arc,
+        muzzle.z + (shotEnd.z - muzzle.z) * ease
+      );
+      if (world.barrel) {
+        const kick = u > 0.22 ? Math.sin(Math.min(1, (u - 0.22) / 0.1) * Math.PI) * 0.4 : 0;
+        world.barrel.rotation.x = -kick;
+      }
+      if (u < 0.32) {
+        camera.position.set(muzzle.x + 2.6, muzzle.y + 1.3, muzzle.z + 2.4);
+        camera.lookAt(muzzle.x, muzzle.y + 0.15, muzzle.z - 0.6);
+      } else {
+        camera.position.set(shotBall.position.x + 3.4, shotBall.position.y + 1.5, shotBall.position.z + 3.2);
+        camera.lookAt(shotBall.position);
+      }
+      if (u >= 1) finishCutscene();
+      return;
     } else if ((state === "aim" || state === "sim") && !userCam) {
       applyDefaultFrame();
     }
@@ -810,6 +882,23 @@ export async function createGame(canvas) {
           orbit.radius = 4.6;
           orbit.phi = 1.12;
           orbit.theta = 0.85;
+        },
+        frameShip() {
+          userCam = true;
+          orbit.target.set(-6.4, 1.2, 1.0);
+          orbit.radius = 9.5;
+          orbit.phi = 1.08;
+          orbit.theta = 0.55;
+        },
+        frameFalls() {
+          userCam = true;
+          orbit.target.set(3.4, 1.1, -5.4);
+          orbit.radius = 9;
+          orbit.phi = 0.78;
+          orbit.theta = 0.15;
+        },
+        playCutscene() {
+          startCutscene();
         },
         holdAim(p = 0.66) {
           if (state !== "aim") return false;
