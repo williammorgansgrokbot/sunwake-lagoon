@@ -528,13 +528,7 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function mountPark(group, park, mats, textures) {
-  const raftProto = park.getObjectByName("Raft");
   const rafts = [];
-  if (raftProto) {
-    rafts.push(raftProto.clone(true), raftProto.clone(true));
-    raftProto.removeFromParent();
-    rafts.forEach((r) => group.add(r));
-  }
   const face = park.getObjectByName("SignFace");
   if (face) {
     face.material = face.material.clone();
@@ -654,7 +648,7 @@ function clearCourse(park, pirate) {
   }
 }
 
-const PARK_KEEP = new Set(["TubeRig", "Blowhole", "Raft"]);
+const PARK_KEEP = new Set(["Blowhole"]);
 
 function contentRoot(root) {
   if (root.children.length === 1 && (root.children[0].name === "pirate" || root.children[0].name === "park")) {
@@ -673,8 +667,11 @@ function dressDiorama(park, pirate) {
   for (const child of root.children) {
     if (!PARK_KEEP.has(child.name)) child.visible = false;
   }
-  const dome = root.getObjectByName("BlowDome");
-  if (dome) dome.visible = false;
+  root.traverse((obj) => {
+    if (obj.name === "Tube" || obj.name === "TubeRig" || obj.name === "LifeRing" || obj.name === "Raft" || obj.name === "BlowDome") {
+      obj.visible = false;
+    }
+  });
 }
 
 function enableFalls(root, uTime) {

@@ -7,7 +7,6 @@ import {
   BLOW,
   CUP,
   DROP,
-  HOPPER,
   RAILS,
   TEE,
   TUBE_POINTS,
@@ -21,7 +20,6 @@ import {
   groundNormal,
   hutPosts,
   palmTrunks,
-  raftPose,
 } from "./hole.js";
 
 export const FL = {
@@ -41,9 +39,6 @@ const nrm = { x: 0, y: 1, z: 0 };
 const acc = { x: 0, z: 0 };
 const tmp = { x: 0, y: 0, z: 0 };
 const tmp2 = { x: 0, y: 0, z: 0 };
-const raftA = { x: 0, y: 0, z: 0, heading: 0 };
-const raftB = { x: 0, y: 0, z: 0, heading: 0 };
-
 export function createBall(x = TEE.x, z = TEE.z) {
   const ball = {
     x: 0, y: 0, z: 0,
@@ -339,31 +334,7 @@ function resolveCircles(ball, list) {
   }
 }
 
-function resolveRafts(ball, time) {
-  if (ball.y > 0.4) return;
-  for (let i = 0; i < 2; i++) {
-    raftPose(i, time, raftA);
-    raftPose(i, time + 0.02, raftB);
-    const rvx = (raftB.x - raftA.x) / 0.02;
-    const rvz = (raftB.z - raftA.z) / 0.02;
-    let dx = ball.x - raftA.x;
-    let dz = ball.z - raftA.z;
-    const d = Math.hypot(dx, dz);
-    const min = 0.5 + BALL_R;
-    if (d >= min || d < 1e-6) continue;
-    dx /= d;
-    dz /= d;
-    ball.x += dx * (min - d);
-    ball.z += dz * (min - d);
-    const vn = (ball.vx - rvx) * dx + (ball.vz - rvz) * dz;
-    if (vn < 0) {
-      ball.vx -= vn * dx * 1.15;
-      ball.vz -= vn * dz * 1.15;
-      ball.vx += rvx * 0.45;
-      ball.vz += rvz * 0.45;
-    }
-  }
-}
+function resolveRafts() {}
 
 function resolveBlowhole(ball, time) {
   const st = blowholeState(time);
@@ -412,23 +383,7 @@ function resolveCup(ball) {
   }
 }
 
-function resolveHopper(ball, dt) {
-  if (ball.phase !== "rolling") return;
-  const d = Math.hypot(ball.x - HOPPER.x, ball.z - HOPPER.z);
-  const sp = Math.hypot(ball.vx, ball.vz);
-  if (d < HOPPER.r && ball.y < 0.42 && sp < 3.4) {
-    ball.hopperTime += dt;
-    if (ball.hopperTime > 0.09) {
-      ball.phase = "riding";
-      ball.tubeT = 0.02;
-      ball.tubeSpeed = Math.max(2.4, sp);
-      ball.flags |= FL.TUBE;
-      ball.hopperTime = 0;
-    }
-  } else {
-    ball.hopperTime = 0;
-  }
-}
+function resolveHopper() {}
 
 function trackTide(ball, dt) {
   const r = Math.hypot(ball.x, ball.z);

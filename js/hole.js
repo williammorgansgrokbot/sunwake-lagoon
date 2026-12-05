@@ -1,6 +1,6 @@
-// Atoll Current (hole 4). Hand-placed layout: a shallow tidal ring around
-// a sandbar, a dry collar for the cup on the north-west shelf, a tee ramp
-// at the south, a coral tube on the west, and a blowhole beside the east line.
+// Atoll Current (hole 4). A tidal ring around a sandbar, a dry collar for
+// the cup on the north-west shelf, a tee ramp at the south, and a rock
+// blowhole beside the east line.
 //
 // The tide runs counterclockwise: south entrance is carried east, up the
 // east side, then west across the north. Aim upstream (east of the cup)
@@ -217,27 +217,6 @@ export function groundHeight(x, z) {
     y = lerp(y, top, dm);
   }
 
-  const tr = trenchMask(x, z);
-  if (tr > 0.01) {
-    const ax = -1.28;
-    const az = 6.02;
-    const abx = HOPPER.x - ax;
-    const abz = HOPPER.z - az;
-    const ab2 = abx * abx + abz * abz;
-    let t = ((x - ax) * abx + (z - az) * abz) / ab2;
-    t = clamp(t, 0, 1);
-    const floor = lerp(0.1, 0.02, t);
-    y = lerp(y, Math.min(y, floor), tr);
-  }
-
-  const hd = Math.hypot(x - HOPPER.x, z - HOPPER.z);
-  if (hd < 0.72) {
-    const bowl = 1 - smoothstep(0.02, 0.5, hd);
-    const lip = smoothstep(0.42, 0.62, hd) * (1 - smoothstep(0.62, 0.75, hd));
-    y = lerp(y, 0.015 - bowl * 0.02, smoothstep(0.66, 0.22, hd));
-    y = Math.max(y, y + lip * 0.06);
-  }
-
   const bd = Math.hypot(x - BLOW.x, z - BLOW.z);
   if (bd < BLOW.r) {
     const k = Math.sqrt(Math.max(0, 1 - (bd / BLOW.r) ** 2));
@@ -273,7 +252,7 @@ export function groundHeight(x, z) {
   return y;
 }
 
-// 1 at the cliff lip. The playable ring, tee deck, tube, and blowhole
+// 1 at the cliff lip. The playable ring, tee deck, and blowhole
 // all sit comfortably inside 0.9.
 export function islandDistance(x, z) {
   const dx = x;

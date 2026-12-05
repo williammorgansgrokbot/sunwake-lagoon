@@ -1,6 +1,6 @@
 # Credits
 
-Sunwake Lagoon is original. The course, characters, and earlier prop meshes in `assets/models` were modeled for this game. They are not MiniMax assets and they do not use real water-park brands.
+Sunwake Lagoon is original pirate mini-golf. The course, characters, and earlier prop meshes in `assets/models` were modeled for this game. They are not MiniMax assets and they do not use real resort or park brands.
 
 The hole 4 set in `assets/models/pirate/` (galleon, cliff blocks, rock wall, waterfall, cannon, barrel, chest, palm, rope post, skull rock, signpost, dock, and flower bush) was generated for this project with Bill's ComfyUI pipeline (TRELLIS.2), then remeshed and compressed with meshopt and 1024 WebP textures. Those models are original to Sunwake Lagoon.
 

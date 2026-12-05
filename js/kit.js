@@ -17,7 +17,8 @@ export function mountKit(group, kit, mats) {
   const walls = scatter(kit.rockwall, wallsSpots(), root);
   const flowers = scatter(kit.flowerbush, flowersSpots(), extra);
 
-  const galleon = spawn(kit.galleon, 0.15, -5.35, 4.6, 0.35);
+  const galleon = spawn(kit.galleon, 0.05, -5.55, 5.5, 0.15);
+  galleon.position.y += 0.2;
   root.add(galleon);
 
   const fallAt = lipPoint(0.9);
@@ -30,7 +31,7 @@ export function mountKit(group, kit, mats) {
   sign.add(signBoard());
   root.add(sign);
 
-  const skull = spawn(kit.skullrock, -4.15, -3.55, 2.05, 0.9);
+  const skull = spawn(kit.skullrock, -4.35, 3.15, 1.7, 0.6);
   root.add(skull);
 
   const cannon = spawn(kit.cannon, 2.45, 7.05, 1.35, -0.6);
@@ -46,15 +47,17 @@ export function mountKit(group, kit, mats) {
   scatter(kit.barrel, [
     { x: 1.85, z: 7.25, s: 0.72, ry: 0.4 },
     { x: 2.35, z: 6.85, s: 0.64, ry: 1.2 },
+    { x: -2.7, z: 6.2, s: 0.7, ry: 0.9 },
   ], root);
   scatter(kit.palm, [
-    { x: -5.15, z: 2.35, s: 2.7, ry: 0.6 },
+    { x: -4.15, z: 4.85, s: 2.55, ry: 0.8 },
+    { x: -5.2, z: 2.6, s: 2.4, ry: 1.4 },
     { x: 5.05, z: -2.15, s: 2.45, ry: 2.1 },
   ], root);
   scatter(kit.ropepost, [
     { x: -1.85, z: 7.55, s: 1.25, ry: 0.2 },
+    { x: -3.35, z: 6.35, s: 1.15, ry: 0.7 },
     { x: 3.4, z: 6.4, s: 1.15, ry: 1.1 },
-    { x: -4.4, z: 4.7, s: 1.2, ry: 0.5 },
   ], root);
 
   extra.add(spawn(kit.palm, 4.55, 4.35, 2.2, 1.4));
@@ -92,6 +95,7 @@ function cliffRing() {
     const a = (i / 14) * Math.PI * 2 + 0.2;
     const p = lipPoint(a);
     if (p.z > 6.15 && Math.abs(p.x) < 2.3) continue;
+    if (coversShip(p.x, p.z)) continue;
     spots.push({
       x: p.x,
       z: p.z,
@@ -103,11 +107,16 @@ function cliffRing() {
   return spots;
 }
 
+function coversShip(x, z) {
+  return z < -3.7 && Math.abs(x) < 3.8;
+}
+
 function pillars() {
-  return [2.2, 3.7, 5.1, 0.4].map((a, i) => {
+  return [2.2, 0.55, -0.4].map((a, i) => {
     const p = lipPoint(a);
+    if (coversShip(p.x, p.z)) return null;
     return { x: p.x, z: p.z, s: 3.4 + (i % 2) * 0.55, ry: a, lift: -0.45 };
-  });
+  }).filter(Boolean);
 }
 
 function wallsSpots() {
@@ -116,7 +125,7 @@ function wallsSpots() {
     { x: 2.7, z: 5.15, s: 2.2, ry: -0.4, lift: 0.02 },
     { x: 5.6, z: 3.6, s: 2.5, ry: 1.15, lift: 0 },
     { x: -5.7, z: 0.4, s: 2.4, ry: 0.2, lift: 0 },
-    { x: 1.4, z: -5.15, s: 2.15, ry: 0.9, lift: 0.05 },
+    { x: -4.8, z: 5.5, s: 2.1, ry: 0.5, lift: 0.02 },
   ];
 }
 
