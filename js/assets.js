@@ -112,6 +112,50 @@ export async function loadModels() {
   return { park, avatar, pirate };
 }
 
+const KIT_NAMES = [
+  "galleon",
+  "cliff_a",
+  "cliff_b",
+  "rockwall",
+  "waterfall",
+  "cannon",
+  "barrel",
+  "chest",
+  "palm",
+  "ropepost",
+  "skullrock",
+  "signpost",
+  "dock",
+  "flowerbush",
+];
+
+export async function loadKit() {
+  const kit = {};
+  await Promise.all(
+    KIT_NAMES.map(async (name) => {
+      const scene = await loadGLB(`./assets/models/pirate/${name}.glb`);
+      scene.name = name;
+      scene.traverse((obj) => {
+        if (!obj.isMesh) return;
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) {
+          if (!mat) continue;
+          if (name === "galleon" || name === "palm" || name === "flowerbush") mat.side = THREE.DoubleSide;
+          if (name === "cliff_b") {
+            obj.material = mat.clone();
+            obj.material.color.set(0xffc49a);
+          }
+        }
+      });
+      scene.updateMatrixWorld(true);
+      kit[name] = { scene, box: new THREE.Box3().setFromObject(scene) };
+    })
+  );
+  return kit;
+}
+
 export function bindPark(park, textures) {
   const fiber = new THREE.MeshPhysicalMaterial({
     name: "Fiberglass",

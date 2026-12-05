@@ -3,7 +3,7 @@ import { HOLES, STROKE_CAP } from "./course.js";
 import { CUP, TEE, WATER_Y, groundHeight } from "./hole.js";
 import { FL, TEE_LINE, createBall, previewShot, resetBall, stepBall, stroke, suggestLine } from "./sim.js";
 import { ballHex, createAvatar, defaultLook, setAvatarTemplate } from "./avatar.js";
-import { bindPark, loadModels, loadTextures } from "./assets.js";
+import { bindPark, loadKit, loadModels, loadTextures } from "./assets.js";
 import { createMaterials } from "./materials.js";
 import { createWorld, updateAim } from "./world.js";
 import { createWater } from "./water.js";
@@ -59,10 +59,11 @@ export async function createGame(canvas) {
   const textures = await loadTextures();
   const mats = createMaterials(textures);
   const models = await loadModels();
+  const kit = await loadKit();
   bindPark(models.park, textures);
   bindPark(models.pirate, textures);
   setAvatarTemplate(models.avatar);
-  const world = createWorld(scene, mats, textures, models.park, models.pirate);
+  const world = createWorld(scene, mats, textures, models.park, models.pirate, kit);
   const shotBall = new THREE.Mesh(
     new THREE.SphereGeometry(0.09, 14, 10),
     new THREE.MeshStandardMaterial({ color: 0xffd56a, metalness: 0.35, roughness: 0.32 })

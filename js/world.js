@@ -13,12 +13,13 @@ import {
   islandDistance,
   raftPose,
 } from "./hole.js";
+import { mountKit } from "./kit.js";
 
 const _splashPos = new THREE.Vector3();
 const _a = { x: 0, y: 0, z: 0, heading: 0, alpha: 1 };
 const _b = { x: 0, y: 0, z: 0 };
 
-export function createWorld(scene, mats, textures, park, pirate) {
+export function createWorld(scene, mats, textures, park, pirate, kit) {
   const group = new THREE.Group();
   scene.add(group);
 
@@ -31,9 +32,9 @@ export function createWorld(scene, mats, textures, park, pirate) {
   buildCurbs(group);
   const canalMat = buildCanal(group);
   const mistMat = buildMist(group);
-  buildHoleSign(group);
   const mounted = mountPark(group, park, mats, textures);
   const cove = mountPirate(group, pirate, mats);
+  const props = kit ? mountKit(group, kit, mats) : null;
   const blow = mounted.blow;
   const rafts = mounted.rafts;
   buildCup(group, mats, textures);
@@ -72,7 +73,7 @@ export function createWorld(scene, mats, textures, park, pirate) {
     bubbles,
     blow,
     cannon: cove.cannon,
-    barrel: cove.barrel,
+    barrel: props ? props.barrel : cove.barrel,
     setBallColor(hex) {
       ball.material.color.set(hex);
     },
@@ -92,6 +93,10 @@ export function createWorld(scene, mats, textures, park, pirate) {
       };
       dress(park);
       if (pirate) dress(pirate);
+      if (props) {
+        props.extra.visible = tier.detail !== false;
+        if (props.flowers) props.flowers.count = tier.detail !== false ? props.flowers.instanceMatrix.count : 0;
+      }
     },
     splash(x, z) {
       emit(splashes, x, WATER_Y + 0.02, z, 10, 1.6, 0.05);
@@ -542,8 +547,14 @@ function mountPark(group, park, mats, textures) {
   group.add(park);
   clearCourse(park, null);
   dressDiorama(park, null);
+  const vent = park.getObjectByName("Blowhole");
+  if (vent) {
+    vent.traverse((obj) => {
+      if (obj.isMesh) obj.visible = false;
+    });
+  }
   return {
-    blow: { group: park.getObjectByName("Blowhole"), dome: park.getObjectByName("BlowDome") },
+    blow: { group: park.getObjectByName("Blowhole"), dome: null },
     rafts,
   };
 }
@@ -643,8 +654,7 @@ function clearCourse(park, pirate) {
   }
 }
 
-const PARK_KEEP = new Set(["TubeRig", "Blowhole", "Palm", "Raft"]);
-const PIRATE_KEEP = new Set(["Ship", "Falls", "SkullCave", "CutsceneCannon", "Barrel"]);
+const PARK_KEEP = new Set(["TubeRig", "Blowhole", "Raft"]);
 
 function contentRoot(root) {
   if (root.children.length === 1 && (root.children[0].name === "pirate" || root.children[0].name === "park")) {
@@ -656,80 +666,15 @@ function contentRoot(root) {
 function dressDiorama(park, pirate) {
   const root = contentRoot(pirate || park);
   if (!root) return;
-  const keep = pirate ? PIRATE_KEEP : PARK_KEEP;
-  const palms = [];
-  const barrels = [];
+  if (pirate) {
+    for (const child of root.children) child.visible = false;
+    return;
+  }
   for (const child of root.children) {
-    if (!keep.has(child.name)) child.visible = false;
-    if (child.name === "Palm") palms.push(child);
-    if (child.name === "Barrel") barrels.push(child);
+    if (!PARK_KEEP.has(child.name)) child.visible = false;
   }
-  palms.forEach((palm, i) => {
-    const homes = [
-      [4.6, 2.2],
-      [-4.7, 1.5],
-    ];
-    const home = homes[i];
-    if (!home) {
-      palm.visible = false;
-      return;
-    }
-    palm.position.set(home[0], groundHeight(home[0], home[1]), home[1]);
-    palm.scale.setScalar(0.95);
-    palm.visible = true;
-  });
-  if (!pirate) return;
-  const ship = pirate.getObjectByName("Ship");
-  if (ship) {
-    const x = 0.15;
-    const z = -5.75;
-    const y = groundHeight(x, z);
-    ship.position.set(x, y, z);
-    ship.rotation.y = 0.65;
-    ship.scale.setScalar(0.78);
-    ship.visible = true;
-  }
-  const falls = [];
-  pirate.traverse((obj) => {
-    if (obj.name === "Falls") falls.push(obj);
-  });
-  falls.forEach((fallsGroup) => {
-    fallsGroup.visible = false;
-  });
-  root.traverse((obj) => {
-    if (obj.name.startsWith("detail_")) obj.visible = false;
-  });
-  const cave = pirate.getObjectByName("SkullCave");
-  if (cave) {
-    const x = -3.4;
-    const z = -4.15;
-    cave.position.set(x, groundHeight(x, z) - 0.05, z);
-    cave.rotation.y = 1.1;
-    cave.scale.setScalar(1.05);
-    cave.visible = true;
-  }
-  const cannon = pirate.getObjectByName("CutsceneCannon");
-  if (cannon) {
-    const x = 2.35;
-    const z = 7.15;
-    cannon.position.set(x, groundHeight(x, z), z);
-    cannon.lookAt(-0.15, cannon.position.y + 0.25, 2.2);
-    cannon.visible = true;
-  }
-  const spots = [
-    [1.95, 7.4],
-    [2.45, 7.05],
-  ];
-  barrels.forEach((barrel, i) => {
-    const spot = spots[i];
-    if (!spot) {
-      barrel.visible = false;
-      return;
-    }
-    barrel.position.set(spot[0], groundHeight(spot[0], spot[1]), spot[1]);
-    barrel.rotation.y = 0.4 + i;
-    barrel.visible = true;
-  });
+  const dome = root.getObjectByName("BlowDome");
+  if (dome) dome.visible = false;
 }
 
 function enableFalls(root, uTime) {
@@ -955,12 +900,14 @@ function updateRafts(rafts, time) {
 
 function updateBlow(blow, time, bubbles, tier) {
   const st = blowholeState(time);
-  let s = 0.2;
-  if (st.phase === "warn") s = 0.25 + st.k * 0.85;
-  else if (st.phase === "burst") s = 1.1 - st.k;
-  blow.dome.scale.setScalar(Math.max(0.05, s));
-  blow.dome.position.y = 0.1 + s * 0.16;
-  if (st.phase === "burst" && st.k < 0.35 && tier.splashes > 8) {
+  if (blow.dome) {
+    let s = 0.2;
+    if (st.phase === "warn") s = 0.25 + st.k * 0.85;
+    else if (st.phase === "burst") s = 1.1 - st.k;
+    blow.dome.scale.setScalar(Math.max(0.05, s));
+    blow.dome.position.y = 0.1 + s * 0.16;
+  }
+  if (st.phase === "burst" && st.k < 0.35 && tier.splashes > 8 && blow.group) {
     emit(bubbles, BLOW.x, blow.group.position.y + 0.3, BLOW.z, 3, 2.4, 0.03);
   }
 }

@@ -93,9 +93,9 @@ export function createMaterials(textures) {
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-        float stripe = sin(vTurfWorld.x * 10.0 + vTurfWorld.z * 1.6);
-        float mow = 0.93 + 0.07 * stripe;
-        diffuseColor.rgb = vec3(0.02, 0.78, 0.1) * mow;`
+        float stripe = sin(vTurfWorld.x * 8.0 + vTurfWorld.z * 1.2);
+        float mow = 0.96 + 0.04 * stripe;
+        diffuseColor.rgb = vec3(0.07, 0.46, 0.13) * mow;`
       );
   };
 
