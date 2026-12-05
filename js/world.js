@@ -177,9 +177,9 @@ function buildSand(mats) {
     const avg = (groundHeight(x - e, z) + groundHeight(x + e, z) + groundHeight(x, z - e) + groundHeight(x, z + e)) / 4;
     const ao = Math.max(0.45, Math.min(1, 1 - Math.max(0, avg - h) * 3.4));
     const patch = 0.5 + 0.5 * Math.sin(x * 0.31 + 0.4) * Math.cos(z * 0.27);
-    let r = (0.92 + patch * 0.04) * ao;
-    let g = (1.0 + patch * 0.03) * ao;
-    let b = (0.82 + patch * 0.03) * ao;
+    let r = (1.02 + patch * 0.04) * ao;
+    let g = (0.94 + patch * 0.03) * ao;
+    let b = (0.74 + patch * 0.03) * ao;
     if (h < 0.02) {
       const wet = Math.min(1, (0.02 - h) / 0.2);
       r *= 1 - wet * 0.15;
@@ -312,23 +312,46 @@ function buildCourseEdge(group) {
 }
 
 function buildTeeMat(group, mats) {
-  const geo = new THREE.CircleGeometry(1.15, 28);
-  geo.rotateX(-Math.PI / 2);
-  const mat = new THREE.Mesh(geo, mats.turf);
   const y = groundHeight(TEE.x, TEE.z);
-  mat.position.set(TEE.x, y + 0.012, TEE.z - 0.08);
-  mat.scale.set(1, 1, 1.4);
-  mat.receiveShadow = true;
-  group.add(mat);
-  const ringGeo = new THREE.RingGeometry(1.08, 1.22, 32);
-  ringGeo.rotateX(-Math.PI / 2);
-  const ring = new THREE.Mesh(
-    ringGeo,
-    new THREE.MeshStandardMaterial({ color: 0xf7f3ea, roughness: 0.48, side: THREE.DoubleSide })
+  const border = new THREE.Mesh(
+    new THREE.BoxGeometry(2.35, 0.06, 1.7),
+    new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.55 })
   );
-  ring.position.set(TEE.x, y + 0.02, TEE.z - 0.08);
-  ring.scale.set(1, 1, 1.4);
-  group.add(ring);
+  border.position.set(TEE.x, y + 0.01, TEE.z - 0.05);
+  border.receiveShadow = true;
+  group.add(border);
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.05, 1.4), mats.turf);
+  pad.position.set(TEE.x, y + 0.045, TEE.z - 0.05);
+  pad.receiveShadow = true;
+  group.add(pad);
+  buildPavers(group);
+}
+
+function buildPavers(group) {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = "#f3ead8";
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = "#cbb89a";
+  g.lineWidth = 4;
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 4; col++) {
+      const x = 6 + col * 30 + (row % 2) * 8;
+      g.strokeRect(x, 6 + row * 30, 22, 22);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 4);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, color: 0xfff6ea });
+  const path = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.05, 3.2), mat);
+  const y = groundHeight(2.15, 5.4);
+  path.position.set(2.15, y + 0.03, 5.4);
+  path.receiveShadow = true;
+  group.add(path);
 }
 
 function mountPark(group, park, mats, textures) {

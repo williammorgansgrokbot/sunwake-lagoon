@@ -50,15 +50,13 @@ export function createMaterials(textures) {
             grade === "sand"
               ? `vec3 swGrain = diffuseColor.rgb;
           float swLuma = dot(swGrain, vec3(0.299, 0.587, 0.114));
-          float swLand = smoothstep(-0.08, 0.16, vCausticWorld.y - uWaterY);
-          vec3 swLawn = vec3(0.07, 0.62, 0.1) * (0.62 + swLuma * 1.05);
-          vec3 swBed = vec3(0.42, 0.36, 0.26) * (0.55 + swLuma * 0.7);
-          diffuseColor.rgb = mix(swBed, swLawn, swLand);`
+          vec3 swCream = vec3(0.95, 0.86, 0.66) * (0.8 + swLuma * 0.4);
+          diffuseColor.rgb = mix(swCream, swGrain, 0.38);`
               : ""
           }
           float swBelow = smoothstep(0.04, -0.16, vCausticWorld.y - uWaterY);
-          float swShade = smoothstep(0.12, -0.02, vCausticWorld.y - uWaterY);
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.55, 0.72, 0.48), swShade * 0.45);
+          float swShade = smoothstep(0.14, -0.04, vCausticWorld.y - uWaterY);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.58, 0.46), swShade * 0.72);
           float c = swCaustic(vCausticWorld.xz, uTime);
           c += 0.7 * swCaustic(vCausticWorld.xz * 1.7 + vec2(3.1, 1.4), uTime * 1.15);
           diffuseColor.rgb += c * uCaustic * swBelow * vec3(0.55, 0.95, 0.9);`
@@ -67,21 +65,21 @@ export function createMaterials(textures) {
     return mat;
   }
 
-  const lawnColor = textures.turf.clone();
-  const lawnNormal = textures.turfNormal.clone();
-  lawnColor.needsUpdate = true;
-  lawnNormal.needsUpdate = true;
+  const sandColor = textures.sand.clone();
+  const sandNormal = textures.sandNormal.clone();
+  sandColor.needsUpdate = true;
+  sandNormal.needsUpdate = true;
   const sand = wet({
     grade: "sand",
-    color: 0xffffff,
-    roughness: 0.86,
+    color: 0xfff3df,
+    roughness: 0.92,
     vertexColors: true,
-    map: lawnColor,
-    normalMap: lawnNormal,
-    normalScale: new THREE.Vector2(0.65, 0.65),
+    map: sandColor,
+    normalMap: sandNormal,
+    normalScale: new THREE.Vector2(0.85, 0.85),
   });
-  if (sand.map) sand.map.repeat.set(10, 10);
-  if (sand.normalMap) sand.normalMap.repeat.set(10, 10);
+  if (sand.map) sand.map.repeat.set(7, 7);
+  if (sand.normalMap) sand.normalMap.repeat.set(7, 7);
 
   const turf = new THREE.MeshStandardMaterial({
     color: 0xffffff,

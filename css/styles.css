@@ -61,9 +61,79 @@ button { cursor: pointer; }
   display: grid;
   place-items: end center;
   padding: 7vh 20px calc(28px + var(--safe-b));
-  background: linear-gradient(to top, rgba(7, 36, 42, 0.55), rgba(7, 36, 42, 0) 46%);
+  background: linear-gradient(to top, rgba(18, 32, 28, 0.28), rgba(18, 32, 28, 0) 48%);
   pointer-events: auto;
 }
+.title-tools {
+  position: absolute;
+  top: calc(12px + var(--safe-t));
+  right: calc(12px + var(--safe-r));
+  display: flex;
+  gap: 8px;
+  z-index: 2;
+}
+.title-stack {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+}
+.title-sign {
+  width: 100%;
+  background:
+    linear-gradient(180deg, rgba(255, 236, 196, 0.2), transparent 28%),
+    linear-gradient(180deg, #e8c48a, #c48945);
+  color: #3a2412;
+  border: 5px solid #6a3d22;
+  border-radius: 10px;
+  padding: 16px 18px 14px;
+  box-shadow: 0 8px 0 #5c3418, 0 16px 28px rgba(40, 20, 8, 0.28);
+  text-align: center;
+}
+.title-sign .logo { color: #3a2412; text-shadow: none; }
+.title-sign .logo span { font-size: clamp(42px, 12vw, 72px); }
+.sign-kicker {
+  margin: 0 0 4px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+.title-sign .perks { color: #4a3018; margin: 8px 0 0; }
+.count-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 8px;
+}
+.count-chip, .outfit-chip {
+  min-width: 52px;
+  min-height: 52px;
+  border-radius: 16px;
+  border: 3px solid transparent;
+  background: white;
+  font-weight: 800;
+  font-size: 20px;
+}
+.outfit-chip { min-width: 84px; font-size: 15px; color: #1c140c; }
+.count-chip.on, .outfit-chip.on { border-color: #14343a; }
+#setup.setup-flow { padding-bottom: calc(88px + var(--safe-b)); }
+.setup-start {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(16px + var(--safe-b));
+}
+#setup input {
+  width: 100%;
+  min-height: 52px;
+  border-radius: 14px;
+  border: 0;
+  padding: 0 14px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.settings-sheet { z-index: 8; }
 .logo {
   font-family: Fraunces, Georgia, serif;
   font-weight: 600;
@@ -75,6 +145,7 @@ button { cursor: pointer; }
   margin: 0;
 }
 .logo span { display: block; font-size: clamp(56px, 16vw, 104px); }
+.title-sign .logo span { font-size: clamp(42px, 12vw, 72px); }
 .perks {
   color: rgba(255, 255, 255, 0.92);
   text-align: center;

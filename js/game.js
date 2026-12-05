@@ -159,14 +159,36 @@ export async function createGame(canvas) {
     assist: () => {
       draft.assist = !draft.assist;
       if (!draft.assist) draft.kids = false;
-      refreshSetup();
+      refreshOptions();
     },
     kids: () => {
       draft.kids = !draft.kids;
       if (draft.kids) draft.assist = true;
-      refreshSetup();
+      refreshOptions();
     },
     teeOff: () => startRound(),
+    settings: () => openSettings(),
+    closeSettings: () => ui.hideSettings(),
+    setQualityMode: (mode) => {
+      quality.mode = mode;
+      settings.quality = mode;
+      saveSettings(settings);
+      quality.tierName = mode === "auto" ? "med" : mode;
+      quality.tier = awaitTier(quality.tierName);
+      ui.setQuality(qualityLabel(quality));
+      resize();
+      openSettings();
+    },
+    step: (step) => {
+      draft.step = step;
+      refreshSetup();
+    },
+    preset: (i) => {
+      const name = draft.players[draft.editing].name;
+      draft.players[draft.editing].look = defaultLook(i);
+      draft.players[draft.editing].name = name;
+      refreshSetup();
+    },
     ready: () => {
       state = "aim";
       ui.showHUD();
@@ -211,6 +233,7 @@ export async function createGame(canvas) {
   const draft = {
     count: 1,
     editing: 0,
+    step: "count",
     assist: false,
     kids: false,
     players: [{ name: "Player 1", look: defaultLook(0) }],
@@ -246,7 +269,22 @@ export async function createGame(canvas) {
   function openSetup() {
     audio.start(settings.mute);
     state = "setup";
+    draft.step = "count";
     refreshSetup();
+  }
+
+  function openSettings() {
+    ui.renderSettings({
+      quality: quality.mode,
+      assist: draft.assist,
+      kids: draft.kids,
+    });
+  }
+
+  function refreshOptions() {
+    const settingsOpen = document.getElementById("settings") && !document.getElementById("settings").classList.contains("hidden");
+    if (settingsOpen) openSettings();
+    else if (state === "setup") refreshSetup();
   }
 
   function refreshSetup() {
@@ -489,10 +527,12 @@ export async function createGame(canvas) {
   function applyDefaultFrame() {
     const aspect = camera.aspect || 1;
     const portrait = aspect < 0.9;
-    orbit.theta = portrait ? 0.12 : 0.22;
-    orbit.phi = portrait ? 0.46 : 0.72;
-    orbit.radius = portrait ? 23.5 : 16.4;
-    orbit.target.set(-0.4, 0.2, 1.35);
+    // About 42° down from the horizon, from behind the ball, so the
+    // tee, the tide, and the cup fill a phone held upright.
+    orbit.theta = portrait ? 0.06 : 0.2;
+    orbit.phi = portrait ? 0.84 : 0.9;
+    orbit.radius = portrait ? 11.6 : 13.5;
+    orbit.target.set(-0.55, 0.4, 1.7);
   }
 
   function fovFor(aspect) {
@@ -707,21 +747,21 @@ export async function createGame(canvas) {
     if (state === "title") {
       if (!userCam) {
         orbit.theta += dt * (reduceMotion ? 0 : 0.07);
-        orbit.phi = camera.aspect < 0.9 ? 0.98 : 1.12;
-        orbit.radius = camera.aspect < 0.9 ? 17.2 : 15.4;
-        orbit.target.set(0.2, 0.55, -0.15);
+        orbit.phi = camera.aspect < 0.9 ? 1.02 : 1.08;
+        orbit.radius = camera.aspect < 0.9 ? 14.2 : 13.2;
+        orbit.target.set(-1.4, 0.7, 0.8);
       }
     } else if (state === "flyover") {
       flyT += dt;
       const u = Math.min(1, flyT / (reduceMotion ? 2.2 : 6.2));
       const aspect = camera.aspect;
-      const endR = aspect < 0.9 ? 23.5 : 16.4;
-      const endPhi = aspect < 0.9 ? 0.46 : 0.72;
-      const endTheta = aspect < 0.9 ? 0.12 : 0.22;
-      orbit.theta = lerp(2.2, endTheta, smooth(u));
-      orbit.phi = lerp(0.5, endPhi, smooth(u));
-      orbit.radius = lerp(22, endR, smooth(u));
-      orbit.target.set(lerp(1.2, -0.4, u), 0.35, lerp(-0.2, 1.35, u));
+      const endR = aspect < 0.9 ? 11.6 : 13.5;
+      const endPhi = aspect < 0.9 ? 0.84 : 0.9;
+      const endTheta = aspect < 0.9 ? 0.06 : 0.2;
+      orbit.theta = lerp(1.6, endTheta, smooth(u));
+      orbit.phi = lerp(1.05, endPhi, smooth(u));
+      orbit.radius = lerp(16, endR, smooth(u));
+      orbit.target.set(lerp(0.4, -0.55, u), 0.45, lerp(0.2, 1.7, u));
       if (u >= 1) beginTurn(round.players.length === 1);
     } else if (state === "celebrate") {
       celebrateT += dt;
@@ -902,10 +942,10 @@ export async function createGame(canvas) {
         },
         frameFalls() {
           userCam = true;
-          orbit.target.set(3.2, 1.6, -5.2);
-          orbit.radius = 8.5;
-          orbit.phi = 1.05;
-          orbit.theta = 2.4;
+          orbit.target.set(3.5, 1.3, -5.4);
+          orbit.radius = 6.2;
+          orbit.phi = 1.18;
+          orbit.theta = 0.55;
         },
         frameHero() {
           userCam = true;

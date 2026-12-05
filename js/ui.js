@@ -1,19 +1,23 @@
 import { COURSE_PAR, HOLES, STROKE_CAP, ZONES } from "./course.js";
-import { LOOKS, ballHex } from "./avatar.js";
+import { LOOKS, ballHex, defaultLook } from "./avatar.js";
 
 export function createUI(root, handlers) {
   root.innerHTML = `
-    <div id="title" class="veil">
-      <div>
-        <h1 class="logo"><span>Sunwake</span><span>Lagoon</span></h1>
-        <p class="perks">18 holes · Pirate Cove · Skull Mountain</p>
-        <button class="btn primary wide" id="start">Tap to start</button>
-        <div class="row" style="justify-content:center;margin-top:12px">
-          <button class="text-btn" id="title-mute">Mute</button>
-          <button class="text-btn" id="title-quality">Auto</button>
+    <div id="title" class="veil title-screen">
+      <div class="title-tools">
+        <button class="icon-btn" id="title-mute" aria-label="Sound">♪</button>
+        <button class="icon-btn" id="title-settings" aria-label="Settings">⚙</button>
+      </div>
+      <div class="title-stack">
+        <div class="title-sign">
+          <p class="sign-kicker">Pirate Cove</p>
+          <h1 class="logo"><span>Sunwake</span><span>Lagoon</span></h1>
+          <p class="perks">18 holes · pass and play</p>
         </div>
+        <button class="btn primary wide" id="start">Play</button>
       </div>
     </div>
+    <div id="settings" class="sheet settings-sheet hidden"></div>
     <div id="setup" class="sheet hidden"></div>
     <div id="hud" class="hidden">
       <div class="topbar">
@@ -43,7 +47,7 @@ export function createUI(root, handlers) {
   const $ = (id) => root.querySelector(id);
   $("#start").onclick = () => handlers.start();
   $("#title-mute").onclick = () => handlers.mute();
-  $("#title-quality").onclick = () => handlers.quality();
+  $("#title-settings").onclick = () => handlers.settings();
   $("#btn-menu").onclick = () => handlers.pause();
   $("#btn-skip").onclick = () => handlers.skip();
   $("#cancel-aim").onclick = () => handlers.cancelAim();
@@ -53,14 +57,17 @@ export function createUI(root, handlers) {
 
   return {
     setMute(muted) {
-      const label = muted ? "Sound off" : "Sound on";
       const titleMute = $("#title-mute");
-      if (titleMute) titleMute.textContent = label;
+      if (titleMute) {
+        titleMute.textContent = muted ? "✕" : "♪";
+        titleMute.setAttribute("aria-label", muted ? "Sound off" : "Sound on");
+      }
     },
     setQuality(label) {
       qualityText = label;
-      const titleQ = $("#title-quality");
-      if (titleQ) titleQ.textContent = label;
+    },
+    hideSettings() {
+      $("#settings").classList.add("hidden");
     },
     show(id) {
       for (const key of ["#title", "#setup", "#hud", "#banner", "#card", "#pause"]) {
@@ -69,6 +76,7 @@ export function createUI(root, handlers) {
       if (id !== "hud") $("#hud").classList.add("hidden");
       if (id === "hud") $("#hud").classList.remove("hidden");
       $(id).classList.remove("hidden");
+      $("#settings").classList.add("hidden");
     },
     showTitle() { this.show("#title"); },
     showCutscene(caption) {
@@ -126,46 +134,88 @@ export function createUI(root, handlers) {
     },
     renderSetup(draft) {
       this.show("#setup");
-      const player = draft.players[draft.editing];
+      this.hideSettings();
       const host = $("#setup");
       host.innerHTML = "";
-      host.append(el("h2", "Who's playing?"));
-      const step = el("div", "", "stepper");
-      const minus = button("−", () => handlers.count(draft.count - 1));
-      const plus = button("+", () => handlers.count(draft.count + 1));
-      step.append(minus, el("span", `${draft.count} player${draft.count > 1 ? "s" : ""}`), plus);
-      host.append(step);
-      const tabs = el("div", "", "tabs");
-      draft.players.forEach((p, i) => {
-        const b = button(p.name || `P${i + 1}`, () => handlers.edit(i));
-        b.style.background = ballHex(p.look);
-        b.style.color = i === draft.editing ? "#14343a" : "white";
-        if (i === draft.editing) b.classList.add("on");
-        tabs.append(b);
-      });
-      host.append(tabs);
-      const name = document.createElement("input");
-      name.type = "text";
-      name.maxLength = 16;
-      name.value = player.name;
-      name.setAttribute("aria-label", "Player name");
-      name.oninput = () => handlers.rename(name.value);
-      host.append(el("label", "Name", "block"), name);
-      host.append(swatchRow("Skin tone", LOOKS.skins, player.look.skin, (i) => handlers.look("skin", i)));
-      host.append(choiceRow("Hair", LOOKS.hairStyles, player.look.hair, (id) => handlers.look("hair", id)));
-      host.append(swatchRow("Hair color", LOOKS.hairColors, player.look.hairColor, (i) => handlers.look("hairColor", i)));
-      host.append(choiceRow("Swimwear", LOOKS.suits, player.look.suit, (id) => handlers.look("suit", id)));
-      host.append(swatchRow("Suit color", LOOKS.suitColors, player.look.suitColor, (i) => handlers.look("suitColor", i)));
-      host.append(swatchRow("Accent", LOOKS.suitColors, player.look.accent, (i) => handlers.look("accent", i)));
-      host.append(choiceRow("Hat", LOOKS.hats, player.look.hat, (id) => handlers.look("hat", id)));
-      host.append(choiceRow("Sunglasses", LOOKS.glasses, player.look.glasses, (id) => handlers.look("glasses", id)));
-      host.append(swatchRow("Ball", LOOKS.balls.map((b) => b.hex), player.look.ball, (i) => handlers.look("ball", i), LOOKS.balls.map((b) => b.id)));
-      host.append(toggle("Aim assist", "A magnetic line toward a safe putt. Off by default.", draft.assist, () => handlers.assist()));
-      host.append(toggle("Kids play", "Turns aim assist on, with a thicker guide and a kinder cup.", draft.kids, () => handlers.kids()));
-      const go = button("Tee off", () => handlers.teeOff());
-      go.className = "btn primary wide";
-      go.style.marginTop = "14px";
+      host.classList.add("setup-flow");
+      if (draft.step !== "card") {
+        host.append(el("p", "Step 1 of 2", "note"));
+        host.append(el("h2", "How many players?"));
+        const chips = el("div", "", "count-chips");
+        for (let n = 1; n <= 6; n++) {
+          const chip = button(String(n), () => handlers.count(n));
+          chip.className = "count-chip" + (n === draft.count ? " on" : "");
+          chips.append(chip);
+        }
+        host.append(chips);
+        host.append(el("p", `${draft.count} player${draft.count > 1 ? "s" : ""} on this phone.`, "note"));
+        const next = button("Next", () => handlers.step("card"));
+        next.className = "btn wide";
+        host.append(next);
+      } else {
+        const player = draft.players[draft.editing];
+        host.append(el("p", `Step 2 of 2 · Player ${draft.editing + 1} of ${draft.count}`, "note"));
+        host.append(el("h2", player.name || `Player ${draft.editing + 1}`));
+        const name = document.createElement("input");
+        name.type = "text";
+        name.maxLength = 16;
+        name.value = player.name;
+        name.setAttribute("aria-label", "Player name");
+        name.oninput = () => handlers.rename(name.value);
+        host.append(name);
+        host.append(el("label", "Outfit", "block"));
+        const outfits = el("div", "", "count-chips");
+        ["Coral", "Aqua", "Navy", "Pink", "Gold", "Leaf"].forEach((label, i) => {
+          const preset = defaultLook(i);
+          const chip = button(label, () => handlers.preset(i));
+          const selected = player.look.suit === preset.suit && player.look.suitColor === preset.suitColor && player.look.hair === preset.hair;
+          chip.className = "outfit-chip" + (selected ? " on" : "");
+          chip.style.background = LOOKS.suitColors[preset.suitColor];
+          outfits.append(chip);
+        });
+        host.append(outfits);
+        host.append(swatchRow("Ball", LOOKS.balls.map((b) => b.hex), player.look.ball, (i) => handlers.look("ball", i)));
+        const nav = el("div", "", "row");
+        if (draft.editing > 0) {
+          const back = button("Previous", () => handlers.edit(draft.editing - 1));
+          back.className = "btn";
+          nav.append(back);
+        } else {
+          const back = button("Players", () => handlers.step("count"));
+          back.className = "btn";
+          nav.append(back);
+        }
+        if (draft.editing < draft.count - 1) {
+          const more = button("Next player", () => handlers.edit(draft.editing + 1));
+          more.className = "btn";
+          nav.append(more);
+        }
+        host.append(nav);
+      }
+      const go = button("Start", () => handlers.teeOff());
+      go.className = "btn primary wide setup-start";
       host.append(go);
+    },
+    renderSettings(model) {
+      const host = $("#settings");
+      host.innerHTML = "";
+      host.classList.remove("hidden");
+      host.append(el("h2", "Settings"));
+      host.append(el("label", "Quality", "block"));
+      const chips = el("div", "", "count-chips");
+      for (const [id, label] of [["auto", "Auto"], ["low", "Low"], ["med", "Med"], ["high", "High"]]) {
+        const chip = button(label, () => handlers.setQualityMode(id));
+        chip.className = "count-chip" + (model.quality === id ? " on" : "");
+        chips.append(chip);
+      }
+      host.append(chips);
+      host.append(toggle("Aim assist", "A gentle guide toward a safe putt. Off unless you turn it on.", model.assist, () => handlers.assist()));
+      host.append(toggle("Kids play", "A wider cup and a thicker aim line.", model.kids, () => handlers.kids()));
+      host.append(el("p", `Stroke cap is ${STROKE_CAP} on every hole.`, "note"));
+      const close = button("Done", () => handlers.closeSettings());
+      close.className = "btn primary wide";
+      close.style.marginTop = "16px";
+      host.append(close);
     },
     renderBanner(info) {
       this.show("#banner");
@@ -251,15 +301,15 @@ export function createUI(root, handlers) {
       card.className = "btn wide";
       const reset = button("Reset view", () => handlers.reset());
       reset.className = "btn wide";
-      const quality = button(`Quality · ${qualityText}`, () => handlers.quality());
-      quality.className = "btn wide";
       const sound = button("Sound", () => handlers.mute());
       sound.className = "btn wide";
+      const settingsBtn = button("Settings", () => handlers.settings());
+      settingsBtn.className = "btn wide";
       const restart = button("Restart hole", () => handlers.restart());
       restart.className = "btn wide";
       const quit = button("Quit to title", () => handlers.quit());
       quit.className = "btn wide";
-      host.append(resume, card, reset, quality, sound, restart, quit);
+      host.append(resume, card, reset, settingsBtn, sound, restart, quit);
     },
   };
 }
