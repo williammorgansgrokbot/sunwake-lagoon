@@ -39,10 +39,12 @@ export const TUBE_POINTS = [
 // Collision rocks. Radii are the hemisphere the ball rolls over.
 // Kept off the inner tide line; the reef rim and beaches carry the rest.
 export const ROCKS = [
-  { x: -1.55, z: 0.95, r: 0.46, h: 0.34, v: 1, tint: "coral" },
-  { x: 1.15, z: 1.2, r: 0.34, h: 0.26, v: 2, tint: "reef" },
-  { x: 0.15, z: 1.45, r: 0.28, h: 0.2, v: 3, tint: "reef" },
-  { x: -0.85, z: -0.15, r: 0.22, h: 0.12, v: 0, tint: "coral" },
+  // The sandbar itself keeps shots in the channel. These used to sit on
+  // the island and block the view, so they no longer collide.
+  { x: -1.55, z: 0.95, r: 0, h: 0, v: 1, tint: "coral" },
+  { x: 1.15, z: 1.2, r: 0, h: 0, v: 2, tint: "reef" },
+  { x: 0.15, z: 1.45, r: 0, h: 0, v: 3, tint: "reef" },
+  { x: -0.85, z: -0.15, r: 0, h: 0, v: 0, tint: "coral" },
   { x: 5.85, z: -1.15, r: 0.5, h: 0.36, v: 0, tint: "reef" },
   { x: -5.65, z: 0.35, r: 0.42, h: 0.3, v: 1, tint: "coral" },
   { x: 6.85, z: 4.55, r: 0.38, h: 0.28, v: 2, tint: "reef" },

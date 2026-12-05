@@ -18,16 +18,11 @@ export function createUI(root, handlers) {
     <div id="hud" class="hidden">
       <div class="topbar">
         <div class="hole-chip"><b id="hole-name">4 · Atoll Current</b><span id="hole-par">Par 3 · Pirate Cove</span></div>
-        <div class="spacer"></div>
         <div class="who"><b id="who-name">Player 1</b><span id="who-meta">Stroke 1</span><div class="dots" id="stroke-dots"></div></div>
-        <button class="icon-btn" id="btn-card" aria-label="Scorecard">☰</button>
-        <button class="icon-btn" id="btn-mute" aria-label="Mute">♪</button>
-        <button class="icon-btn" id="btn-menu" aria-label="Menu">⏸</button>
+        <button class="icon-btn" id="btn-menu" aria-label="Menu">☰</button>
       </div>
       <div class="bottombar">
-        <button class="text-btn" id="btn-reset">Reset view</button>
         <button class="text-btn" id="btn-skip">Skip</button>
-        <button class="text-btn" id="btn-quality">Auto</button>
       </div>
       <div class="power hidden" id="power"><div class="fill" id="power-fill"></div><div class="tick" id="power-tick"></div></div>
       <button class="btn hidden" id="cancel-aim">Cancel</button>
@@ -49,26 +44,23 @@ export function createUI(root, handlers) {
   $("#start").onclick = () => handlers.start();
   $("#title-mute").onclick = () => handlers.mute();
   $("#title-quality").onclick = () => handlers.quality();
-  $("#btn-mute").onclick = () => handlers.mute();
-  $("#btn-quality").onclick = () => handlers.quality();
   $("#btn-menu").onclick = () => handlers.pause();
-  $("#btn-card").onclick = () => handlers.card();
-  $("#btn-reset").onclick = () => handlers.reset();
   $("#btn-skip").onclick = () => handlers.skip();
   $("#cancel-aim").onclick = () => handlers.cancelAim();
 
   let toastTimer = 0;
+  let qualityText = "Auto";
 
   return {
     setMute(muted) {
       const label = muted ? "Sound off" : "Sound on";
-      $("#title-mute").textContent = label;
-      $("#btn-mute").textContent = muted ? "✕" : "♪";
-      $("#btn-mute").setAttribute("aria-label", label);
+      const titleMute = $("#title-mute");
+      if (titleMute) titleMute.textContent = label;
     },
     setQuality(label) {
-      $("#title-quality").textContent = label;
-      $("#btn-quality").textContent = label;
+      qualityText = label;
+      const titleQ = $("#title-quality");
+      if (titleQ) titleQ.textContent = label;
     },
     show(id) {
       for (const key of ["#title", "#setup", "#hud", "#banner", "#card", "#pause"]) {
@@ -252,16 +244,22 @@ export function createUI(root, handlers) {
       this.show("#pause");
       const host = $("#pause");
       host.innerHTML = "";
-      host.append(el("h2", "Paused"));
+      host.append(el("h2", "Menu"));
       const resume = button("Resume", () => handlers.resume());
       resume.className = "btn primary wide";
       const card = button("Scorecard", () => handlers.card());
       card.className = "btn wide";
+      const reset = button("Reset view", () => handlers.reset());
+      reset.className = "btn wide";
+      const quality = button(`Quality · ${qualityText}`, () => handlers.quality());
+      quality.className = "btn wide";
+      const sound = button("Sound", () => handlers.mute());
+      sound.className = "btn wide";
       const restart = button("Restart hole", () => handlers.restart());
       restart.className = "btn wide";
       const quit = button("Quit to title", () => handlers.quit());
       quit.className = "btn wide";
-      host.append(resume, card, restart, quit);
+      host.append(resume, card, reset, quality, sound, restart, quit);
     },
   };
 }

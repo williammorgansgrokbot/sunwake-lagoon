@@ -5,6 +5,31 @@ import { createGeneratedTextures } from "./textures.js";
 
 const texLoader = new THREE.TextureLoader();
 
+function triplanar(mat, scale) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTri = { value: scale };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vTriWorld;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n vTriWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vTriWorld;\nuniform float uTri;")
+      .replace(
+        "#include <map_fragment>",
+        `#ifdef USE_MAP
+          vec3 swN = normalize(cross(dFdx(vTriWorld), dFdy(vTriWorld)));
+          vec3 swBlend = pow(abs(swN), vec3(3.0));
+          swBlend /= max(swBlend.x + swBlend.y + swBlend.z, 1e-4);
+          vec4 swTx = texture2D(map, vTriWorld.zy * uTri);
+          vec4 swTy = texture2D(map, vTriWorld.xz * uTri);
+          vec4 swTz = texture2D(map, vTriWorld.xy * uTri);
+          vec4 sampledDiffuseColor = swTx * swBlend.x + swTy * swBlend.y + swTz * swBlend.z;
+          diffuseColor *= sampledDiffuseColor;
+        #endif`
+      );
+  };
+  mat.customProgramCacheKey = () => `tri-${scale}`;
+}
+
 function configure(tex, color) {
   tex.colorSpace = color ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -114,9 +139,15 @@ export function bindPark(park, textures) {
       if (rough != null) mat.roughness = rough;
       mat.needsUpdate = true;
     };
-    if (name === "Rock") apply(textures.rock, textures.rockNormal, 0.84);
-    else if (name === "Bark") apply(textures.bark, textures.barkNormal, 0.86);
-    else if (name === "Wood") apply(textures.wood, textures.woodNormal, 0.62);
+    if (name === "Rock") {
+      apply(textures.rock, textures.rockNormal, 0.84);
+      mat.color.set(0xffe7c8);
+      triplanar(mat, 0.55);
+    } else if (name === "Bark") apply(textures.bark, textures.barkNormal, 0.86);
+    else if (name === "Wood") {
+      apply(textures.wood, textures.woodNormal, 0.62);
+      triplanar(mat, 0.7);
+    }
     else if (name === "Thatch") apply(textures.thatch, textures.thatchNormal, 0.9);
     else if (name === "Leaf") {
       apply(textures.leaf, null, 0.62);
@@ -149,8 +180,13 @@ export function bindPark(park, textures) {
       mat.color.set(0xffffff);
       mat.side = THREE.DoubleSide;
     } else if (name === "RockWall") {
-      apply(textures.rock, textures.rockNormal, 0.84);
-      mat.color.set(0xffd2a4);
+      apply(textures.rock, textures.rockNormal, 0.78);
+      mat.color.set(0xfff0d4);
+      triplanar(mat, 0.62);
+    } else if (name === "Foliage") {
+      mat.color.set(0x1f9a3a);
+      mat.roughness = 0.62;
+      mat.side = THREE.DoubleSide;
     } else if (name === "Fan") {
       mat.vertexColors = true;
       mat.side = THREE.DoubleSide;
@@ -174,6 +210,7 @@ export function bindPark(park, textures) {
       slide.vertexColors = false;
       obj.material = slide;
     }
+    if (obj.material && obj.material.name === "Fan" && obj.parent) obj.parent.visible = false;
     if (obj.isMesh) {
       obj.castShadow = true;
       obj.receiveShadow = true;

@@ -177,14 +177,14 @@ function buildSand(mats) {
     const avg = (groundHeight(x - e, z) + groundHeight(x + e, z) + groundHeight(x, z - e) + groundHeight(x, z + e)) / 4;
     const ao = Math.max(0.45, Math.min(1, 1 - Math.max(0, avg - h) * 3.4));
     const patch = 0.5 + 0.5 * Math.sin(x * 0.31 + 0.4) * Math.cos(z * 0.27);
-    let r = (1.05 + patch * 0.08) * ao;
-    let g = (0.78 + patch * 0.06) * ao;
-    let b = (0.52 + patch * 0.04) * ao;
-    if (h < 0.08) {
-      const wet = Math.min(1, (0.08 - h) / 0.22);
-      r *= 1 - wet * 0.34;
-      g *= 1 - wet * 0.3;
-      b *= 1 - wet * 0.2;
+    let r = (0.92 + patch * 0.04) * ao;
+    let g = (1.0 + patch * 0.03) * ao;
+    let b = (0.82 + patch * 0.03) * ao;
+    if (h < 0.02) {
+      const wet = Math.min(1, (0.02 - h) / 0.2);
+      r *= 1 - wet * 0.15;
+      g *= 1 - wet * 0.12;
+      b *= 1 - wet * 0.05;
     }
     if (h < -0.25) {
       const deep = Math.min(1, (-0.25 - h) / 1.1);
@@ -312,7 +312,7 @@ function buildCourseEdge(group) {
 }
 
 function buildTeeMat(group, mats) {
-  const geo = new THREE.CircleGeometry(0.7, 28);
+  const geo = new THREE.CircleGeometry(1.15, 28);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.Mesh(geo, mats.turf);
   const y = groundHeight(TEE.x, TEE.z);
@@ -320,7 +320,7 @@ function buildTeeMat(group, mats) {
   mat.scale.set(1, 1, 1.4);
   mat.receiveShadow = true;
   group.add(mat);
-  const ringGeo = new THREE.RingGeometry(0.66, 0.76, 32);
+  const ringGeo = new THREE.RingGeometry(1.08, 1.22, 32);
   ringGeo.rotateX(-Math.PI / 2);
   const ring = new THREE.Mesh(
     ringGeo,
@@ -349,6 +349,7 @@ function mountPark(group, park, mats, textures) {
   }
   enableSway(park, mats.uTime);
   group.add(park);
+  clearCourse(park, null);
   return {
     blow: { group: park.getObjectByName("Blowhole"), dome: park.getObjectByName("BlowDome") },
     rafts,
@@ -368,7 +369,85 @@ function mountPirate(group, pirate, mats) {
     }
   });
   group.add(pirate);
+  clearCourse(null, pirate);
   return { splashes, cannon: pirate.getObjectByName("CutsceneCannon"), barrel: pirate.getObjectByName("CannonBarrel") };
+}
+
+const ASIDE = new Set([
+  "Palm",
+  "Umbrella",
+  "Rock",
+  "Coral",
+  "detail_coral",
+  "detail_shell",
+  "detail_star",
+  "detail_flower",
+  "detail_fern",
+  "detail_ear",
+  "detail_bird",
+  "detail_bloom",
+  "Barrel",
+  "Chest",
+  "Crate",
+  "CutsceneCannon",
+  "Cannon",
+  "LifeRing",
+  "Anchor",
+]);
+
+function inTheWay(x, z) {
+  const r = Math.hypot(x, z);
+  if (r < 2.85) return true;
+  if (greenMask(x, z) > 0.1) return true;
+  if (Math.abs(x) < 2.2 && z > 4.45 && z < 8.2) return true;
+  if (r > 3.0 && r < 5.45 && x > -2.35) return true;
+  return false;
+}
+
+function clearCourse(park, pirate) {
+  const roots = [park, pirate].filter(Boolean);
+  const palmHomes = [
+    [7.1, -0.4],
+    [7.4, -2.6],
+    [-7.5, -0.2],
+    [-6.9, -2.8],
+    [7.6, 2.4],
+  ];
+  let palmSlot = 0;
+  for (const root of roots) {
+    const found = [];
+    root.traverse((obj) => {
+      const base = obj.name.replace(/_\d+$/, "");
+      if (ASIDE.has(base) || ASIDE.has(obj.name)) found.push(obj);
+    });
+    for (const obj of found) {
+      const x = obj.position.x;
+      const z = obj.position.z;
+      const base = obj.name.replace(/_\d+$/, "");
+      if (base === "Palm" && Math.hypot(x, z) < 3.2) {
+        const home = palmHomes[palmSlot % palmHomes.length];
+        palmSlot += 1;
+        obj.position.set(home[0], groundHeight(home[0], home[1]) - 0.02, home[1]);
+        obj.scale.multiplyScalar(0.62);
+        continue;
+      }
+      if (base === "Umbrella") {
+        obj.position.set(7.8, groundHeight(7.8, 5.6), 5.6);
+        continue;
+      }
+      if (base === "CutsceneCannon") {
+        obj.position.set(5.15, groundHeight(5.15, 7.55), 7.55);
+        obj.lookAt(-0.2, obj.position.y + 0.25, 2.2);
+        continue;
+      }
+      if (!inTheWay(x, z)) continue;
+      const ang = Math.atan2(z, x);
+      let nx = Math.cos(ang) * 7.35;
+      let nz = Math.sin(ang) * 7.35;
+      if (Math.abs(nx) < 2.5 && nz > 4.2) nx = nx >= 0 ? 3.8 : -3.8;
+      obj.position.set(nx, groundHeight(nx, nz), nz);
+    }
+  }
 }
 
 function enableFalls(root, uTime) {

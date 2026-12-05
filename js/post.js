@@ -39,10 +39,10 @@ void main() {
   vec3 shadowTint = col * vec3(0.92, 1.02, 1.04);
   vec3 sunTint = col * vec3(1.08, 1.03, 0.94);
   col = mix(shadowTint, sunTint, smoothstep(0.16, 0.68, l));
-  col = mix(vec3(l), col, 1.32);
-  col *= 1.06;
-  float vig = smoothstep(1.15, 0.35, length(vUv - 0.5));
-  col *= mix(0.94, 1.0, vig);
+  col = mix(vec3(l), col, 1.22);
+  col *= 1.14;
+  float vig = smoothstep(1.2, 0.28, length(vUv - 0.5));
+  col *= mix(0.97, 1.0, vig);
   gl_FragColor = vec4(col, 1.0);
 }
 `;

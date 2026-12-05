@@ -115,18 +115,28 @@ button { cursor: pointer; }
   gap: 8px;
   pointer-events: none;
 }
-.topbar { top: calc(10px + var(--safe-t)); }
-.bottombar { bottom: calc(12px + var(--safe-b)); justify-content: space-between; }
+.topbar { top: calc(8px + var(--safe-t)); justify-content: flex-start; }
+.bottombar { bottom: calc(10px + var(--safe-b)); justify-content: flex-start; }
+.bottombar:not(:has(button:not(.hidden))) { display: none; }
 .topbar > *, .bottombar > * { pointer-events: auto; }
 .hole-chip, .who {
   background: rgba(255, 255, 255, 0.92);
-  border-radius: 16px;
-  padding: 8px 12px;
-  line-height: 1.15;
+  border-radius: 14px;
+  padding: 6px 8px;
+  line-height: 1.1;
+  min-width: 0;
 }
-.hole-chip b, .who b { display: block; }
-.hole-chip span, .who span { font-size: 12px; font-weight: 700; opacity: 0.7; }
-.spacer { flex: 1; }
+.hole-chip { max-width: 46vw; }
+.who { max-width: 34vw; margin-left: auto; }
+.hole-chip b, .who b {
+  display: block;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hole-chip span, .who span { font-size: 11px; font-weight: 700; opacity: 0.7; }
+.topbar .icon-btn { width: 40px; height: 40px; flex: none; margin-left: 6px; }
 .dots { display: flex; gap: 4px; }
 .dots i {
   width: 8px;

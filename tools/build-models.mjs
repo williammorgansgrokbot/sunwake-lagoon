@@ -1110,18 +1110,51 @@ const goldMat = M("Gold", 0xffc94a, 0.32, { metal: 0.72 });
 const wallMat = M("RockWall", 0xffe0c2, 0.86);
 
 function hullGeo() {
-  const geo = new THREE.BoxGeometry(6.4, 1.25, 2.05, 16, 3, 8);
+  const lenSeg = 32;
+  const radSeg = 18;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  for (let i = 0; i <= lenSeg; i++) {
+    const u = i / lenSeg;
+    const x = (u - 0.42) * 7.4;
+    const bow = Math.pow(Math.max(0, (u - 0.58) / 0.42), 1.15);
+    const stern = Math.pow(Math.max(0, (0.16 - u) / 0.16), 1.05);
+    const beam = 1.22 * (1 - bow * 0.9 - stern * 0.28);
+    const depth = 0.95 * (1 - bow * 0.15);
+    for (let j = 0; j <= radSeg; j++) {
+      const t = j / radSeg;
+      const ang = t * Math.PI;
+      const z = Math.cos(ang) * beam;
+      const y = 0.48 - Math.sin(ang) * depth;
+      positions.push(x + bow * 0.55, y + bow * 0.42, z);
+      uvs.push(u * 6, t * 2);
+    }
+  }
+  const cols = radSeg + 1;
+  for (let i = 0; i < lenSeg; i++) {
+    for (let j = 0; j < radSeg; j++) {
+      const a = i * cols + j;
+      indices.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function sailGeo(w, h) {
+  const geo = new THREE.PlaneGeometry(w, h, 10, 12);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
     const y = p.getY(i);
-    const z = p.getZ(i);
-    const nx = x / 3.2;
-    const bow = Math.pow(Math.max(0, nx), 1.45);
-    const stern = Math.pow(Math.max(0, -nx), 1.15);
-    const taper = 1 - bow * 0.82 - stern * 0.22;
-    const bottom = y < 0 ? 0.55 + 0.45 * taper : 1;
-    p.setXYZ(i, x + bow * 0.35, Math.min(0.42, y * bottom) + bow * 0.55, z * taper);
+    const nx = x / (w * 0.5);
+    const ny = (y + h * 0.5) / h;
+    p.setZ(i, (1 - nx * nx) * (0.28 + ny * 0.22));
   }
   geo.computeVertexNormals();
   return geo;
@@ -1164,32 +1197,83 @@ function shipProto() {
   const g = new THREE.Group();
   g.name = "Ship";
   const hull = new THREE.Mesh(hullGeo(), woodMat);
-  hull.position.y = 0.15;
   g.add(hull);
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.08, 1.35), woodMat);
-  deck.position.set(-0.15, 0.62, 0);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 1.7), woodMat);
+  deck.position.set(-0.35, 0.52, 0);
   g.add(deck);
-  for (const [x, h] of [[0.55, 3.1], [-1.35, 2.45]]) {
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, h, 10), barkMat);
-    mast.position.set(x, 0.7 + h / 2, 0);
-    g.add(mast);
-    const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), barkMat);
-    yard.rotation.z = Math.PI / 2;
-    yard.position.set(x, 0.7 + h * 0.72, 0);
-    g.add(yard);
-    const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.35, h * 0.42, 1, 4), sailMat);
-    sail.name = "Sail";
-    sail.position.set(x, 0.7 + h * 0.55, 0.02);
-    g.add(sail);
+  const castle = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.7, 1.45), woodMat);
+  castle.position.set(-2.15, 0.9, 0);
+  g.add(castle);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.45, 1.05), woodMat);
+  cabin.position.set(-2.15, 1.4, 0);
+  g.add(cabin);
+  for (const z of [-0.42, 0.42]) {
+    for (const x of [-1.7, -2.15, -2.6]) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.04), ironMat);
+      win.position.set(x, 1.05, z > 0 ? 0.74 : -0.74);
+      g.add(win);
+    }
   }
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.28), flagMat);
-  flag.name = "WakeFlag";
-  flag.position.set(0.78, 3.85, 0);
-  g.add(flag);
-  const bow = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 6), barkMat);
-  bow.rotation.z = Math.PI / 2.4;
-  bow.position.set(3.15, 0.85, 0);
-  g.add(bow);
+  for (const z of [-1.05, 1.05]) {
+    for (let i = 0; i < 6; i++) {
+      const port = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.06), ironMat);
+      port.position.set(-1.5 + i * 0.7, 0.12, z);
+      g.add(port);
+    }
+  }
+  for (const z of [-0.82, 0.82]) {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 4.4, 6), barkMat);
+    rail.rotation.z = Math.PI / 2;
+    rail.position.set(0.1, 0.78, z);
+    g.add(rail);
+    for (let i = 0; i < 8; i++) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.32, 6), barkMat);
+      post.position.set(-1.8 + i * 0.55, 0.66, z);
+      g.add(post);
+    }
+  }
+  const bowsprit = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 1.8, 8), barkMat);
+  bowsprit.rotation.z = Math.PI / 2.35;
+  bowsprit.position.set(3.55, 0.7, 0);
+  g.add(bowsprit);
+  const masts = [
+    [1.15, 4.2],
+    [-0.85, 3.3],
+  ];
+  masts.forEach(([x, h], index) => {
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.08, h, 10), barkMat);
+    mast.position.set(x, 0.55 + h / 2, 0);
+    g.add(mast);
+    const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.7, 6), barkMat);
+    yard.rotation.z = Math.PI / 2;
+    yard.position.set(x, 0.55 + h * 0.72, 0);
+    g.add(yard);
+    const sail = new THREE.Mesh(sailGeo(1.55, h * 0.38), sailMat);
+    sail.name = "Sail";
+    sail.position.set(x, 0.55 + h * 0.58, 0.02);
+    g.add(sail);
+    if (index === 0) {
+      const nest = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.08, 12), woodMat);
+      nest.position.set(x, 0.55 + h * 0.78, 0);
+      g.add(nest);
+      const nestRail = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.02, 6, 12), barkMat);
+      nestRail.rotation.x = Math.PI / 2;
+      nestRail.position.set(x, 0.55 + h * 0.84, 0);
+      g.add(nestRail);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.3), flagMat);
+      flag.name = "WakeFlag";
+      flag.position.set(x + 0.28, 0.55 + h * 0.96, 0);
+      g.add(flag);
+    }
+  });
+  const stay = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 4.6, 5), ropeMat);
+  stay.position.set(2.2, 2.4, 0);
+  stay.rotation.z = 0.55;
+  g.add(stay);
+  const stay2 = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 2.4, 5), ropeMat);
+  stay2.position.set(0.15, 3.3, 0);
+  stay2.rotation.z = 0.35;
+  g.add(stay2);
   return g;
 }
 
@@ -1311,28 +1395,81 @@ function fernProto() {
 function fallsProto(height) {
   const g = new THREE.Group();
   g.name = "Falls";
-  const sheet = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.25, height, 1, 10),
+  const mat = () =>
     new THREE.MeshStandardMaterial({
       name: "Falls",
-      color: 0xe9fbff,
-      roughness: 0.12,
+      color: 0xf4fdff,
+      roughness: 0.08,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.92,
       side: THREE.DoubleSide,
-    })
-  );
+      depthWrite: false,
+    });
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2.4, height, 1, 16), mat());
   sheet.name = "Waterfall";
-  sheet.position.y = height * 0.5;
+  sheet.position.set(0, height * 0.48, 0);
   g.add(sheet);
-  const lip = new THREE.Mesh(rockWallGeo(), wallMat);
-  lip.position.y = height - 0.1;
-  lip.scale.set(1.1, 0.45, 0.7);
-  g.add(lip);
+  const sheet2 = new THREE.Mesh(new THREE.PlaneGeometry(1.5, height * 0.72, 1, 12), mat());
+  sheet2.name = "Waterfall";
+  sheet2.position.set(0.15, height * 0.28, 0.18);
+  g.add(sheet2);
+  for (let i = 0; i < 3; i++) {
+    const step = new THREE.Mesh(rockWallGeo(), wallMat);
+    step.position.set(0, height * (0.35 + i * 0.28), -0.15 * i);
+    step.scale.set(1.6 - i * 0.15, 0.42, 0.85);
+    g.add(step);
+  }
+  const foam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.7), mat());
+  foam.name = "Waterfall";
+  foam.rotation.x = -Math.PI / 2.4;
+  foam.position.set(0, 0.15, 0.45);
+  g.add(foam);
   const splash = new THREE.Group();
   splash.name = "Splash";
-  splash.position.set(0, 0.08, 0.15);
+  splash.position.set(0, 0.12, 0.55);
   g.add(splash);
+  return g;
+}
+
+const foliageMat = M("Foliage", 0x1c9a38, 0.58, { double: true });
+const bloomOrange = M("BloomHot", 0xff7a1a, 0.45);
+const bloomBlue = M("BloomCool", 0x2f6dff, 0.45);
+const bloomPink = M("BloomPink", 0xff4d8d, 0.45);
+
+function earProto() {
+  const g = new THREE.Group();
+  g.name = "detail_ear";
+  const geo = new THREE.CircleGeometry(0.62, 16);
+  geo.scale(0.82, 1.2, 1);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    p.setZ(i, -Math.pow(Math.max(0, y + 0.2), 2) * 0.28);
+  }
+  geo.computeVertexNormals();
+  for (let i = 0; i < 4; i++) {
+    const leaf = new THREE.Mesh(geo, foliageMat);
+    leaf.rotation.y = (i / 4) * Math.PI * 2;
+    leaf.rotation.z = -0.55;
+    leaf.position.y = 0.15;
+    g.add(leaf);
+  }
+  return g;
+}
+
+function birdProto() {
+  const g = new THREE.Group();
+  g.name = "detail_bird";
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.7, 6), foliageMat);
+  stem.position.y = 0.35;
+  g.add(stem);
+  const bract = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 6), bloomOrange);
+  bract.position.set(0.05, 0.72, 0);
+  bract.rotation.z = -0.6;
+  const petal = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.22, 6), bloomBlue);
+  petal.position.set(-0.04, 0.68, 0.04);
+  petal.rotation.z = 0.5;
+  g.add(bract, petal);
   return g;
 }
 
@@ -1443,14 +1580,37 @@ function buildPirate() {
     root.add(stem);
   }
 
-  const fallsA = fallsProto(1.7);
+  const fallsA = fallsProto(3.3);
   fallsA.position.set(3.6, groundHeight(3.6, -5.6), -5.6);
-  fallsA.rotation.y = 0.6;
+  fallsA.rotation.y = 2.2;
   root.add(fallsA);
-  const fallsB = fallsProto(1.35);
+  const fallsB = fallsProto(2.7);
   fallsB.position.set(-6.4, groundHeight(-6.4, -2.8), -2.8);
-  fallsB.rotation.y = -0.9;
+  fallsB.rotation.y = 2.4;
   root.add(fallsB);
+  const ear = earProto();
+  const bird = birdProto();
+  const plantSpots = [
+    [2.4, 2.2, ear, 1.1],
+    [4.4, 1.4, ear, 0.9],
+    [-2.2, 2.4, ear, 1],
+    [5.8, -3.4, ear, 1.15],
+    [-4.2, -4.2, ear, 0.85],
+    [1.2, 4.8, bird, 1],
+    [6.1, 4.4, bird, 0.9],
+    [-3.6, 5.2, bird, 1.05],
+    [2.8, -4.4, bird, 1],
+    [-5.5, 4.2, ear, 0.8],
+    [7.1, -1.2, ear, 1],
+    [-1.2, -5.4, ear, 0.95],
+  ];
+  for (const [x, z, proto, s] of plantSpots) {
+    const plant = proto.clone(true);
+    plant.position.set(x, groundHeight(x, z), z);
+    plant.scale.setScalar(s);
+    plant.rotation.y = x + z;
+    root.add(plant);
+  }
   return root;
 }
 

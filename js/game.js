@@ -30,7 +30,7 @@ export async function createGame(canvas) {
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.02;
+  renderer.toneMappingExposure = 1.28;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -50,7 +50,7 @@ export async function createGame(canvas) {
   sun.shadow.normalBias = 0.045;
   sun.shadow.mapSize.set(2048, 2048);
   scene.add(sun, sun.target);
-  scene.add(new THREE.HemisphereLight(0xd7f3ff, 0xe8b56a, 0.85));
+  scene.add(new THREE.HemisphereLight(0xe7f6ff, 0xb7d98a, 0.95));
   const fill = new THREE.DirectionalLight(0xd6ecff, 0.32);
   fill.position.set(-14, 10, -8);
   scene.add(fill);
@@ -102,6 +102,7 @@ export async function createGame(canvas) {
   let celebrateT = 0;
   let cutsceneT = 0;
   let cutscenePlayed = false;
+  let hintTimer = 0;
   let attractWait = 0;
   let time = 1.4;
   let last = performance.now();
@@ -124,6 +125,7 @@ export async function createGame(canvas) {
       ui.setQuality(qualityLabel(quality));
       resize();
       ui.toast(`Quality: ${qualityLabel(quality)}`);
+      if (state === "pause") ui.renderPause();
     },
     pause: () => togglePause(),
     card: () => openCard(false),
@@ -351,8 +353,15 @@ export async function createGame(canvas) {
     world.setBallColor(p.color);
     if (avatars[round.turn]) avatars[round.turn].play("idle");
     ui.setAim({ show: false, power: 0, tick: null });
-    if (!settings.seenHint) ui.setHint("Drag back from the ball to putt.");
-    else ui.setHint("");
+    if (!settings.seenHint) {
+      ui.setHint("Drag back from the ball to putt.");
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(() => {
+        settings.seenHint = true;
+        saveSettings(settings);
+        ui.setHint("");
+      }, 2800);
+    } else ui.setHint("");
     placeAvatars();
     syncHud();
   }
@@ -480,10 +489,10 @@ export async function createGame(canvas) {
   function applyDefaultFrame() {
     const aspect = camera.aspect || 1;
     const portrait = aspect < 0.9;
-    orbit.theta = 0.28;
-    orbit.phi = portrait ? 0.72 : 0.84;
-    orbit.radius = portrait ? 18.4 : 15.2;
-    orbit.target.set(0.05, 0.35, 0.35);
+    orbit.theta = portrait ? 0.12 : 0.22;
+    orbit.phi = portrait ? 0.46 : 0.72;
+    orbit.radius = portrait ? 23.5 : 16.4;
+    orbit.target.set(-0.4, 0.2, 1.35);
   }
 
   function fovFor(aspect) {
@@ -706,12 +715,13 @@ export async function createGame(canvas) {
       flyT += dt;
       const u = Math.min(1, flyT / (reduceMotion ? 2.2 : 6.2));
       const aspect = camera.aspect;
-      const endR = aspect < 0.9 ? 18.4 : 15.2;
-      const endPhi = aspect < 0.9 ? 0.72 : 0.84;
-      orbit.theta = lerp(2.2, 0.28, smooth(u));
-      orbit.phi = lerp(0.58, endPhi, smooth(u));
-      orbit.radius = lerp(20, endR, smooth(u));
-      orbit.target.set(lerp(1.2, 0.05, u), 0.4, lerp(-0.2, 0.35, u));
+      const endR = aspect < 0.9 ? 23.5 : 16.4;
+      const endPhi = aspect < 0.9 ? 0.46 : 0.72;
+      const endTheta = aspect < 0.9 ? 0.12 : 0.22;
+      orbit.theta = lerp(2.2, endTheta, smooth(u));
+      orbit.phi = lerp(0.5, endPhi, smooth(u));
+      orbit.radius = lerp(22, endR, smooth(u));
+      orbit.target.set(lerp(1.2, -0.4, u), 0.35, lerp(-0.2, 1.35, u));
       if (u >= 1) beginTurn(round.players.length === 1);
     } else if (state === "celebrate") {
       celebrateT += dt;
@@ -892,10 +902,17 @@ export async function createGame(canvas) {
         },
         frameFalls() {
           userCam = true;
-          orbit.target.set(3.4, 1.1, -5.4);
-          orbit.radius = 9;
-          orbit.phi = 0.78;
-          orbit.theta = 0.15;
+          orbit.target.set(3.2, 1.6, -5.2);
+          orbit.radius = 8.5;
+          orbit.phi = 1.05;
+          orbit.theta = 2.4;
+        },
+        frameHero() {
+          userCam = true;
+          orbit.target.set(-1.5, 0.8, 0.4);
+          orbit.radius = 16;
+          orbit.phi = 0.92;
+          orbit.theta = 0.72;
         },
         playCutscene() {
           startCutscene();
