@@ -152,8 +152,8 @@ export function createWater(renderer) {
     uRefractionOn: { value: 1 },
     uBallWet: { value: 0 },
     uBall: { value: new THREE.Vector3() },
-    uShallow: { value: new THREE.Color("#2ec4b6") },
-    uDeep: { value: new THREE.Color("#0a6a78") },
+    uShallow: { value: new THREE.Color("#3ad4c4") },
+    uDeep: { value: new THREE.Color("#0b7f8c") },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms,
@@ -162,15 +162,16 @@ export function createWater(renderer) {
     transparent: false,
   });
   mat.toneMapped = true;
+  const SEA_Y = -5.6;
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.y = WATER_Y;
+  mesh.position.y = SEA_Y;
   mesh.name = "lagoon";
   mesh.receiveShadow = false;
   mesh.frustumCulled = false;
 
   const virtual = new THREE.PerspectiveCamera();
   const normal = new THREE.Vector3(0, 1, 0);
-  const point = new THREE.Vector3(0, WATER_Y, 0);
+  const point = new THREE.Vector3(0, SEA_Y, 0);
   const view = new THREE.Vector3();
   const target = new THREE.Vector3();
   const look = new THREE.Vector3();

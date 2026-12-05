@@ -30,29 +30,30 @@ export async function createGame(canvas) {
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.28;
+  renderer.toneMappingExposure = 1.16;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(55, 1, 0.18, 190);
-  const sun = new THREE.DirectionalLight(0xfff3dc, 2.7);
-  sun.position.set(18, 26, 11);
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.2, 220);
+  const sun = new THREE.DirectionalLight(0xfff4dd, 3.15);
+  sun.position.set(16, 32, 14);
   sun.castShadow = true;
-  sun.shadow.camera.near = 6;
-  sun.shadow.camera.far = 70;
-  sun.shadow.camera.left = -16;
-  sun.shadow.camera.right = 16;
-  sun.shadow.camera.top = 16;
-  sun.shadow.camera.bottom = -16;
-  sun.shadow.bias = -0.00035;
-  sun.shadow.normalBias = 0.045;
+  sun.shadow.camera.near = 8;
+  sun.shadow.camera.far = 78;
+  sun.shadow.camera.left = -14;
+  sun.shadow.camera.right = 14;
+  sun.shadow.camera.top = 14;
+  sun.shadow.camera.bottom = -14;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.05;
   sun.shadow.mapSize.set(2048, 2048);
+  sun.target.position.set(-0.2, 0, 1.2);
   scene.add(sun, sun.target);
-  scene.add(new THREE.HemisphereLight(0xe7f6ff, 0xb7d98a, 0.95));
-  const fill = new THREE.DirectionalLight(0xd6ecff, 0.32);
-  fill.position.set(-14, 10, -8);
+  scene.add(new THREE.HemisphereLight(0xd7ecff, 0x8fbf62, 1.05));
+  const fill = new THREE.DirectionalLight(0xd5e8ff, 0.38);
+  fill.position.set(-12, 12, -10);
   scene.add(fill);
 
   const textures = await loadTextures();
@@ -110,10 +111,10 @@ export async function createGame(canvas) {
   let frame = 0;
   let shadowSize = 0;
   const orbit = {
-    theta: 0.38,
-    phi: 0.82,
-    radius: 15,
-    target: new THREE.Vector3(0.15, 0.35, -0.4),
+    theta: 0.04,
+    phi: 0.9,
+    radius: 18,
+    target: new THREE.Vector3(-0.3, 0.8, 1.4),
   };
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -167,8 +168,27 @@ export async function createGame(canvas) {
       refreshOptions();
     },
     teeOff: () => startRound(),
-    settings: () => openSettings(),
-    closeSettings: () => ui.hideSettings(),
+    settings: () => {
+      if (state === "aim" || state === "sim" || state === "flyover" || state === "celebrate" || state === "banner") {
+        stateBefore = state;
+        state = "pause";
+      }
+      openSettings();
+    },
+    closeSettings: () => {
+      ui.hideSettings();
+      if (state === "pause" && stateBefore && stateBefore !== "pause" && stateBefore !== "title" && stateBefore !== "setup") {
+        const back = stateBefore;
+        state = back;
+        if (back === "banner" && round) {
+          const p = round.players[round.turn];
+          ui.renderBanner({ name: p.name, color: p.color, meta: `Hole 4 · Par ${HOLE.par}` });
+        } else {
+          ui.showHUD();
+          ui.setSkip(back === "flyover");
+        }
+      }
+    },
     setQualityMode: (mode) => {
       quality.mode = mode;
       settings.quality = mode;
@@ -278,6 +298,8 @@ export async function createGame(canvas) {
       quality: quality.mode,
       assist: draft.assist,
       kids: draft.kids,
+      inRound: !!(round && state !== "title" && state !== "setup"),
+      muted: settings.mute,
     });
   }
 
@@ -391,15 +413,7 @@ export async function createGame(canvas) {
     world.setBallColor(p.color);
     if (avatars[round.turn]) avatars[round.turn].play("idle");
     ui.setAim({ show: false, power: 0, tick: null });
-    if (!settings.seenHint) {
-      ui.setHint("Drag back from the ball to putt.");
-      clearTimeout(hintTimer);
-      hintTimer = setTimeout(() => {
-        settings.seenHint = true;
-        saveSettings(settings);
-        ui.setHint("");
-      }, 2800);
-    } else ui.setHint("");
+    ui.setHint("");
     placeAvatars();
     syncHud();
   }
@@ -515,30 +529,32 @@ export async function createGame(canvas) {
     if (!round) return;
     const p = round.players[round.turn];
     ui.setHud({
-      hole: `${HOLE.number} · ${HOLE.name}`,
-      par: `Par ${HOLE.par} · ${HOLE.zoneName}`,
       who: p.name,
       color: p.color,
-      meta: holed ? "In the cup" : `Stroke ${Math.max(strokes, state === "aim" ? strokes + 1 : strokes)}`,
       strokes,
     });
   }
 
-  function applyDefaultFrame() {
+  function applyDefaultFrame(ballPos) {
     const aspect = camera.aspect || 1;
     const portrait = aspect < 0.9;
-    // About 42° down from the horizon, from behind the ball, so the
-    // tee, the tide, and the cup fill a phone held upright.
-    orbit.theta = portrait ? 0.06 : 0.2;
-    orbit.phi = portrait ? 0.84 : 0.9;
-    orbit.radius = portrait ? 11.6 : 13.5;
-    orbit.target.set(-0.55, 0.4, 1.7);
+    // ~40° down from the horizon, far enough to hold tee and cup.
+    orbit.theta = portrait ? 0.04 : 0.18;
+    orbit.phi = portrait ? 0.86 : 0.93;
+    orbit.radius = portrait ? 17.6 : 16.4;
+    let x = -0.25;
+    let z = 1.35;
+    if (ballPos) {
+      x += (ballPos.x - x) * 0.18;
+      z += (ballPos.z - z) * 0.16;
+    }
+    orbit.target.set(x, 0.85, z);
   }
 
   function fovFor(aspect) {
-    const h = aspect < 0.85 ? 54 : 46;
-    const v = (2 * Math.atan(Math.tan((h * Math.PI) / 360) / aspect) * 180) / Math.PI;
-    return Math.max(34, Math.min(72, v));
+    if (aspect < 0.75) return 70;
+    if (aspect < 1) return 48;
+    return 40;
   }
 
   function resize() {
@@ -634,8 +650,8 @@ export async function createGame(canvas) {
     if (motion.orbitDx || motion.orbitDy || motion.zoom) {
       userCam = true;
       orbit.theta -= motion.orbitDx * 0.005;
-      orbit.phi = clamp(orbit.phi + motion.orbitDy * 0.004, 0.28, 1.28);
-      orbit.radius = clamp(orbit.radius + motion.zoom, 2.6, 24);
+      orbit.phi = clamp(orbit.phi + motion.orbitDy * 0.004, 0.74, 1.16);
+      orbit.radius = clamp(orbit.radius + motion.zoom, 11, 28);
     }
     if (state === "aim") keyboardAim(dt);
     gamepadAim(dt);
@@ -746,22 +762,25 @@ export async function createGame(canvas) {
   function updateCamera(dt) {
     if (state === "title") {
       if (!userCam) {
-        orbit.theta += dt * (reduceMotion ? 0 : 0.07);
-        orbit.phi = camera.aspect < 0.9 ? 1.02 : 1.08;
-        orbit.radius = camera.aspect < 0.9 ? 14.2 : 13.2;
-        orbit.target.set(-1.4, 0.7, 0.8);
+        orbit.theta += dt * (reduceMotion ? 0 : 0.05);
+        const portrait = camera.aspect < 0.9;
+        orbit.phi = portrait ? 0.9 : 0.98;
+        orbit.radius = portrait ? 18 : 17;
+        orbit.target.set(-0.3, 0.9, 1.2);
       }
     } else if (state === "flyover") {
       flyT += dt;
-      const u = Math.min(1, flyT / (reduceMotion ? 2.2 : 6.2));
+      const u = Math.min(1, flyT / (reduceMotion ? 1.6 : 5.4));
       const aspect = camera.aspect;
-      const endR = aspect < 0.9 ? 11.6 : 13.5;
-      const endPhi = aspect < 0.9 ? 0.84 : 0.9;
-      const endTheta = aspect < 0.9 ? 0.06 : 0.2;
-      orbit.theta = lerp(1.6, endTheta, smooth(u));
-      orbit.phi = lerp(1.05, endPhi, smooth(u));
-      orbit.radius = lerp(16, endR, smooth(u));
-      orbit.target.set(lerp(0.4, -0.55, u), 0.45, lerp(0.2, 1.7, u));
+      const portrait = aspect < 0.9;
+      const endR = portrait ? 17.6 : 16.4;
+      const endPhi = portrait ? 0.86 : 0.93;
+      const endTheta = portrait ? 0.04 : 0.18;
+      const k = smooth(u);
+      orbit.theta = lerp(1.35, endTheta, k);
+      orbit.phi = lerp(1.02, endPhi, k);
+      orbit.radius = lerp(portrait ? 19 : 18, endR, k);
+      orbit.target.set(lerp(0.6, -0.25, k), 0.85, lerp(-0.4, 1.35, k));
       if (u >= 1) beginTurn(round.players.length === 1);
     } else if (state === "celebrate") {
       celebrateT += dt;
@@ -804,7 +823,7 @@ export async function createGame(canvas) {
       if (u >= 1) finishCutscene();
       return;
     } else if ((state === "aim" || state === "sim") && !userCam) {
-      applyDefaultFrame();
+      applyDefaultFrame(ball);
     }
     const sp = Math.sin(orbit.phi);
     camera.position.set(
@@ -935,17 +954,17 @@ export async function createGame(canvas) {
         },
         frameShip() {
           userCam = true;
-          orbit.target.set(-6.4, 1.2, 1.0);
-          orbit.radius = 9.5;
-          orbit.phi = 1.08;
-          orbit.theta = 0.55;
+          orbit.target.set(0.2, 1.6, -5.4);
+          orbit.radius = 8.2;
+          orbit.phi = 1.02;
+          orbit.theta = 0.25;
         },
         frameFalls() {
           userCam = true;
-          orbit.target.set(3.5, 1.3, -5.4);
-          orbit.radius = 6.2;
-          orbit.phi = 1.18;
-          orbit.theta = 0.55;
+          orbit.target.set(2.8, 0.6, -4.5);
+          orbit.radius = 7.4;
+          orbit.phi = 1.08;
+          orbit.theta = 0.15;
         },
         frameHero() {
           userCam = true;
@@ -956,6 +975,12 @@ export async function createGame(canvas) {
         },
         playCutscene() {
           startCutscene();
+        },
+        clearAim() {
+          charging = false;
+          power = 0;
+          ui.setAim({ show: false, power: 0, tick: null });
+          updateAim(world.aim, PREVIEW, 0, 0.04, "#fff");
         },
         holdAim(p = 0.66) {
           if (state !== "aim") return false;
@@ -1007,7 +1032,7 @@ export async function createGame(canvas) {
 function awaitTier(mode) {
   const table = {
     low: { dprCap: 1, renderScale: 0.75, shadow: 1024, shadowEvery: 2, shadowRadius: 1, soft: false, reflectionScale: 0.34, refraction: false, refractionScale: 0, caustics: 0, bloom: 0, splashes: 8, fish: false, contact: false, chevrons: 6, detail: false, normalScale: 0.35, frondShadow: false },
-    med: { dprCap: 1, renderScale: 1, shadow: 2048, shadowEvery: 2, shadowRadius: 2, soft: true, reflectionScale: 0.5, refraction: true, refractionScale: 0.5, caustics: 0.72, bloom: 0.2, splashes: 16, fish: true, contact: true, chevrons: 10, detail: true, normalScale: 0.85, frondShadow: false },
+    med: { dprCap: 1, renderScale: 1, shadow: 2048, shadowEvery: 2, shadowRadius: 2, soft: true, reflectionScale: 0.5, refraction: true, refractionScale: 0.5, caustics: 0.72, bloom: 0.28, splashes: 16, fish: true, contact: true, chevrons: 10, detail: true, normalScale: 0.85, frondShadow: false },
     high: { dprCap: 1.6, renderScale: 1, shadow: 2048, shadowEvery: 1, shadowRadius: 3.2, soft: true, reflectionScale: 0.85, refraction: true, refractionScale: 0.85, caustics: 1, bloom: 0.32, splashes: 28, fish: true, contact: true, chevrons: 12, detail: true, normalScale: 1.15, frondShadow: true },
   };
   return table[mode];

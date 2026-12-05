@@ -47,15 +47,13 @@ export function createMaterials(textures) {
           "#include <color_fragment>",
           `#include <color_fragment>
           ${
-            grade === "sand"
-              ? `vec3 swGrain = diffuseColor.rgb;
-          float swLuma = dot(swGrain, vec3(0.299, 0.587, 0.114));
-          vec3 swCream = vec3(0.95, 0.86, 0.66) * (0.8 + swLuma * 0.4);
-          diffuseColor.rgb = mix(swCream, swGrain, 0.38);`
+            grade === "terrain"
+              ? `float swGrain = 0.94 + 0.06 * sin(vCausticWorld.x * 19.0 + vCausticWorld.z * 7.0) * sin(vCausticWorld.z * 17.0);
+          diffuseColor.rgb *= swGrain;`
               : ""
           }
           float swBelow = smoothstep(0.04, -0.16, vCausticWorld.y - uWaterY);
-          float swShade = smoothstep(0.14, -0.04, vCausticWorld.y - uWaterY);
+          float swShade = smoothstep(${grade === "terrain" ? "-0.02" : "0.14"}, -0.2, vCausticWorld.y - uWaterY);
           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.58, 0.46), swShade * 0.72);
           float c = swCaustic(vCausticWorld.xz, uTime);
           c += 0.7 * swCaustic(vCausticWorld.xz * 1.7 + vec2(3.1, 1.4), uTime * 1.15);
@@ -65,40 +63,40 @@ export function createMaterials(textures) {
     return mat;
   }
 
-  const sandColor = textures.sand.clone();
   const sandNormal = textures.sandNormal.clone();
-  sandColor.needsUpdate = true;
   sandNormal.needsUpdate = true;
   const sand = wet({
-    grade: "sand",
-    color: 0xfff3df,
-    roughness: 0.92,
+    grade: "terrain",
+    color: 0xffffff,
+    roughness: 0.9,
     vertexColors: true,
-    map: sandColor,
     normalMap: sandNormal,
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(0.06, 0.06),
   });
-  if (sand.map) sand.map.repeat.set(7, 7);
-  if (sand.normalMap) sand.normalMap.repeat.set(7, 7);
+  if (sand.normalMap) sand.normalMap.repeat.set(3, 3);
 
   const turf = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.78,
-    map: textures.turf,
-    normalMap: textures.turfNormal,
-    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughness: 0.92,
+    metalness: 0,
   });
-  turf.map.repeat.set(3.2, 3.2);
-  turf.normalMap.repeat.set(3.2, 3.2);
-  turf.map.wrapS = turf.map.wrapT = THREE.RepeatWrapping;
-  turf.normalMap.wrapS = turf.normalMap.wrapT = THREE.RepeatWrapping;
   turf.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <color_fragment>",
-      `#include <color_fragment>
-      float swLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-      diffuseColor.rgb = vec3(0.02, 0.62, 0.08) * (0.5 + swLuma * 1.45);`
-    );
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vTurfWorld;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        vTurfWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vTurfWorld;")
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        float stripe = sin(vTurfWorld.x * 10.0 + vTurfWorld.z * 1.6);
+        float mow = 0.93 + 0.07 * stripe;
+        diffuseColor.rgb = vec3(0.02, 0.78, 0.1) * mow;`
+      );
   };
 
   const wood = wet({

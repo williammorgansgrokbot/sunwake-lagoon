@@ -20,16 +20,15 @@ export function createUI(root, handlers) {
     <div id="settings" class="sheet settings-sheet hidden"></div>
     <div id="setup" class="sheet hidden"></div>
     <div id="hud" class="hidden">
-      <div class="topbar">
-        <div class="hole-chip"><b id="hole-name">4 · Atoll Current</b><span id="hole-par">Par 3 · Pirate Cove</span></div>
-        <div class="who"><b id="who-name">Player 1</b><span id="who-meta">Stroke 1</span><div class="dots" id="stroke-dots"></div></div>
-        <button class="icon-btn" id="btn-menu" aria-label="Menu">☰</button>
+      <button class="hud-pill" id="btn-score" type="button">SCORE</button>
+      <button class="hud-pill right" id="btn-options" type="button">OPTIONS</button>
+      <div class="player-hud">
+        <i id="who-dot"></i>
+        <b id="who-name">Player 1</b>
+        <span id="who-strokes">0</span>
       </div>
-      <div class="bottombar">
-        <button class="text-btn" id="btn-skip">Skip</button>
-      </div>
+      <button class="text-btn skip-btn hidden" id="btn-skip" type="button">Skip</button>
       <div class="power hidden" id="power"><div class="fill" id="power-fill"></div><div class="tick" id="power-tick"></div></div>
-      <button class="btn hidden" id="cancel-aim">Cancel</button>
       <div class="hint hidden" id="hint"></div>
     </div>
     <div id="banner" class="panel center hidden"></div>
@@ -48,9 +47,9 @@ export function createUI(root, handlers) {
   $("#start").onclick = () => handlers.start();
   $("#title-mute").onclick = () => handlers.mute();
   $("#title-settings").onclick = () => handlers.settings();
-  $("#btn-menu").onclick = () => handlers.pause();
+  $("#btn-score").onclick = () => handlers.card();
+  $("#btn-options").onclick = () => handlers.settings();
   $("#btn-skip").onclick = () => handlers.skip();
-  $("#cancel-aim").onclick = () => handlers.cancelAim();
 
   let toastTimer = 0;
   let qualityText = "Auto";
@@ -91,22 +90,13 @@ export function createUI(root, handlers) {
     showHUD() { this.show("#hud"); },
     setSkip(on) { $("#btn-skip").classList.toggle("hidden", !on); },
     setHud(info) {
-      $("#hole-name").textContent = info.hole;
-      $("#hole-par").textContent = info.par;
       $("#who-name").textContent = info.who;
-      $("#who-name").style.color = info.color;
-      $("#who-meta").textContent = info.meta;
-      const dots = $("#stroke-dots");
-      dots.innerHTML = "";
-      for (let i = 0; i < STROKE_CAP; i++) {
-        const el = document.createElement("i");
-        if (i < info.strokes) el.className = "on";
-        dots.appendChild(el);
-      }
+      $("#who-strokes").textContent = String(info.strokes);
+      const dot = $("#who-dot");
+      if (dot) dot.style.background = info.color;
     },
     setAim(aim) {
       $("#power").classList.toggle("hidden", !aim.show);
-      $("#cancel-aim").classList.toggle("hidden", !aim.show);
       $("#power-fill").style.height = `${Math.round(aim.power * 100)}%`;
       const tick = $("#power-tick");
       if (aim.tick == null) tick.style.display = "none";
@@ -212,6 +202,17 @@ export function createUI(root, handlers) {
       host.append(toggle("Aim assist", "A gentle guide toward a safe putt. Off unless you turn it on.", model.assist, () => handlers.assist()));
       host.append(toggle("Kids play", "A wider cup and a thicker aim line.", model.kids, () => handlers.kids()));
       host.append(el("p", `Stroke cap is ${STROKE_CAP} on every hole.`, "note"));
+      if (model.inRound) {
+        const reset = button("Reset view", () => handlers.reset());
+        reset.className = "btn wide";
+        const sound = button(model.muted ? "Sound on" : "Sound off", () => handlers.mute());
+        sound.className = "btn wide";
+        const restart = button("Restart hole", () => handlers.restart());
+        restart.className = "btn wide";
+        const quit = button("Quit to title", () => handlers.quit());
+        quit.className = "btn wide";
+        host.append(reset, sound, restart, quit);
+      }
       const close = button("Done", () => handlers.closeSettings());
       close.className = "btn primary wide";
       close.style.marginTop = "16px";

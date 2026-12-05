@@ -10,6 +10,7 @@ import {
   deckMask,
   greenMask,
   groundHeight,
+  islandDistance,
   raftPose,
 } from "./hole.js";
 
@@ -26,8 +27,11 @@ export function createWorld(scene, mats, textures, park, pirate) {
   const sand = buildSand(mats);
   group.add(sand);
   group.add(buildGreen(mats));
-  buildCourseEdge(group);
-  buildTeeMat(group, mats);
+  group.add(buildTeeTurf(mats));
+  buildCurbs(group);
+  const canalMat = buildCanal(group);
+  const mistMat = buildMist(group);
+  buildHoleSign(group);
   const mounted = mountPark(group, park, mats, textures);
   const cove = mountPirate(group, pirate, mats);
   const blow = mounted.blow;
@@ -94,6 +98,8 @@ export function createWorld(scene, mats, textures, park, pirate) {
     },
     update(time, dt, simBall, tier) {
       mats.uTime.value = time;
+      canalMat.uniforms.uTime.value = time;
+      mistMat.uniforms.uTime.value = time;
       placeBall(ball, contact, simBall, dt);
       updateRafts(rafts, time);
       updateBlow(blow, time, bubbles, tier);
@@ -131,25 +137,17 @@ function buildSky(scene, sunDir) {
     fragmentShader: `
       uniform vec3 uSun;
       varying vec3 vDir;
-      float blob(vec3 d, vec3 c, float r) {
-        return smoothstep(r, r * 0.42, length(d - c));
-      }
       void main() {
         vec3 dir = normalize(vDir);
-        float h = clamp(dir.y, 0.0, 1.0);
-        vec3 col = mix(vec3(1.0, 0.78, 0.48), vec3(0.35, 0.78, 0.98), smoothstep(0.0, 0.18, h));
-        col = mix(col, vec3(0.12, 0.48, 0.95), smoothstep(0.16, 0.75, h));
-        float sun = pow(max(dot(dir, normalize(uSun)), 0.0), 1400.0);
-        float glow = pow(max(dot(dir, normalize(uSun)), 0.0), 8.0);
-        col += vec3(1.0, 0.95, 0.82) * sun * 1.4;
-        col += vec3(1.0, 0.78, 0.48) * glow * 0.22;
-        float cloud = 0.0;
-        cloud += blob(dir, normalize(vec3(0.6, 0.45, 0.4)), 0.22);
-        cloud += blob(dir, normalize(vec3(0.85, 0.42, 0.15)), 0.16);
-        cloud += blob(dir, normalize(vec3(-0.4, 0.5, 0.55)), 0.2);
-        cloud += blob(dir, normalize(vec3(-0.15, 0.55, 0.7)), 0.14);
-        cloud += blob(dir, normalize(vec3(0.15, 0.38, -0.4)), 0.18);
-        col = mix(col, vec3(1.0, 0.98, 0.96), clamp(cloud, 0.0, 1.0) * 0.82);
+        float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
+        vec3 col = mix(vec3(0.64, 0.84, 0.98), vec3(0.16, 0.48, 0.92), smoothstep(0.42, 0.85, h));
+        col = mix(vec3(0.90, 0.95, 0.98), col, smoothstep(0.34, 0.5, h));
+        float sun = pow(max(dot(dir, normalize(uSun)), 0.0), 900.0);
+        float glow = pow(max(dot(dir, normalize(uSun)), 0.0), 6.0);
+        col += vec3(1.0, 0.97, 0.9) * sun;
+        col += vec3(1.0, 0.9, 0.7) * glow * 0.18;
+        float grain = fract(sin(dot(dir.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        col += (grain - 0.5) * 0.015;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -171,27 +169,56 @@ function buildSand(mats) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
     const h = groundHeight(x, z);
-    const m = deckMask(x, z);
-    pos.setY(i, m > 0.45 ? h - 0.18 : h);
-    const e = 0.22;
-    const avg = (groundHeight(x - e, z) + groundHeight(x + e, z) + groundHeight(x, z - e) + groundHeight(x, z + e)) / 4;
-    const ao = Math.max(0.45, Math.min(1, 1 - Math.max(0, avg - h) * 3.4));
-    const patch = 0.5 + 0.5 * Math.sin(x * 0.31 + 0.4) * Math.cos(z * 0.27);
-    let r = (1.02 + patch * 0.04) * ao;
-    let g = (0.94 + patch * 0.03) * ao;
-    let b = (0.74 + patch * 0.03) * ao;
-    if (h < 0.02) {
-      const wet = Math.min(1, (0.02 - h) / 0.2);
-      r *= 1 - wet * 0.15;
-      g *= 1 - wet * 0.12;
-      b *= 1 - wet * 0.05;
-    }
+    let vx = x;
+    let vy = h;
+    let vz = z;
     if (h < -0.25) {
-      const deep = Math.min(1, (-0.25 - h) / 1.1);
-      r = r * (1 - deep) + 0.04 * deep;
-      g = g * (1 - deep) + 0.22 * deep;
-      b = b * (1 - deep) + 0.28 * deep;
+      const ang = Math.atan2(z - 1.05, x);
+      const len = Math.hypot(x, z - 1.05) || 1;
+      const push = (0.55 * Math.sin(ang * 3) + 0.28 * Math.sin(ang * 5 + 1.2)) * Math.min(1, (-0.25 - h) / 2.2);
+      vx += (x / len) * push;
+      vz += ((z - 1.05) / len) * push;
+      vy = Math.round(h * 1.7) / 1.7;
     }
+    pos.setXYZ(i, vx, vy, vz);
+    const e = 0.22;
+    const hl = groundHeight(x - e, z);
+    const hr = groundHeight(x + e, z);
+    const hd = groundHeight(x, z - e);
+    const hu = groundHeight(x, z + e);
+    const avg = (hl + hr + hd + hu) / 4;
+    const slope = Math.hypot(hr - hl, hu - hd) / (2 * e);
+    const ao = Math.max(0.42, Math.min(1, 1 - Math.max(0, avg - h) * 2.4 - Math.max(0, slope - 0.4) * 0.15));
+    const edge = islandDistance(x, z);
+    const radial = Math.hypot(x, z);
+    const n = 0.5 + 0.5 * Math.sin(x * 0.83 + 0.4) * Math.cos(z * 0.71);
+    let r;
+    let g;
+    let b;
+    if (h < -0.35 || slope > 0.7) {
+      r = 0.27 + n * 0.08;
+      g = 0.22 + n * 0.05;
+      b = 0.18 + n * 0.03;
+    } else if (radial < 2.85) {
+      r = 0.38 + n * 0.05;
+      g = 0.32 + n * 0.03;
+      b = 0.24;
+    } else if (edge > 0.82) {
+      r = 0.15 + n * 0.03;
+      g = 0.4 + n * 0.05;
+      b = 0.12;
+    } else if (h < 0.02) {
+      r = 0.4 + n * 0.04;
+      g = 0.36 + n * 0.03;
+      b = 0.3;
+    } else {
+      r = 0.2 + n * 0.03;
+      g = 0.36 + n * 0.05;
+      b = 0.13;
+    }
+    r *= ao;
+    g *= ao;
+    b *= ao;
     colors[i * 3] = r;
     colors[i * 3 + 1] = g;
     colors[i * 3 + 2] = b;
@@ -286,72 +313,213 @@ function buildGreen(mats) {
   return mesh;
 }
 
-function buildCourseEdge(group) {
-  const border = new THREE.MeshStandardMaterial({ color: 0xf7f3ea, roughness: 0.48 });
-  const lip = new THREE.MeshStandardMaterial({ color: 0x146b32, roughness: 0.7 });
+function buildTeeTurf(mats) {
+  const positions = [];
+  const indices = [];
+  const x0 = -1.22;
+  const x1 = 1.22;
+  const z0 = 4.95;
+  const z1 = 7.62;
+  const nx = 14;
+  const nz = 20;
+  for (let iz = 0; iz <= nz; iz++) {
+    for (let ix = 0; ix <= nx; ix++) {
+      const x = x0 + (ix / nx) * (x1 - x0);
+      const z = z0 + (iz / nz) * (z1 - z0);
+      positions.push(x, groundHeight(x, z) + 0.02, z);
+    }
+  }
+  for (let iz = 0; iz < nz; iz++) {
+    for (let ix = 0; ix < nx; ix++) {
+      const a = iz * (nx + 1) + ix;
+      const b = a + 1;
+      const c = a + (nx + 1);
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mats.turf);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd9d3c6, roughness: 0.62 });
+
+function buildCurbs(group) {
   const center = Math.atan2(CUP.z, CUP.x);
-  for (let i = 0; i < 46; i++) {
-    const a = center - 1.0 + (i / 45) * 2.0;
-    for (const radius of [2.95, 4.4]) {
-      const x = Math.cos(a) * radius;
-      const z = Math.sin(a) * radius;
-      if (greenMask(x, z) < 0.08) continue;
-      const h = groundHeight(x, z);
-      const board = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.045, 0.11), border);
-      board.position.set(x, Math.max(h + 0.03, 0.028), z);
-      board.rotation.y = -a + Math.PI / 2;
-      board.castShadow = true;
-      board.receiveShadow = true;
-      group.add(board);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.018, 0.028), lip);
-      trim.position.set(x, Math.max(h + 0.055, 0.05), z);
-      trim.rotation.y = board.rotation.y;
-      group.add(trim);
-    }
+  const inner = [];
+  for (let i = 0; i <= 16; i++) {
+    const a = center - 0.78 + (i / 16) * 1.5;
+    const radius = 2.72;
+    const x = Math.cos(a) * radius;
+    const z = Math.sin(a) * radius;
+    inner.push({ x, y: groundHeight(x, z) + 0.08, z });
+  }
+  addCurb(group, inner);
+  // Back and both sides. The front, toward the cup, stays open.
+  addCurb(group, curbLine([-1.28, 7.58], [1.28, 7.58]));
+  addCurb(group, curbLine([1.28, 7.58], [1.28, 5.35]));
+  addCurb(group, curbLine([-1.28, 7.58], [-1.28, 5.35]));
+}
+
+function curbLine(a, b) {
+  const steps = 6;
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = a[0] + (b[0] - a[0]) * t;
+    const z = a[1] + (b[1] - a[1]) * t;
+    pts.push({ x, y: groundHeight(x, z) + 0.09, z });
+  }
+  return pts;
+}
+
+function addCurb(group, points) {
+  const up = new THREE.Vector3(0, 1, 0);
+  const dir = new THREE.Vector3();
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    dir.set(b.x - a.x, b.y - a.y, b.z - a.z);
+    const len = dir.length();
+    if (len < 0.04) continue;
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, Math.max(0.02, len - 0.06), 2, 8), stoneMat);
+    mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    mesh.quaternion.setFromUnitVectors(up, dir.normalize());
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
   }
 }
 
-function buildTeeMat(group, mats) {
-  const y = groundHeight(TEE.x, TEE.z);
-  const border = new THREE.Mesh(
-    new THREE.BoxGeometry(2.35, 0.06, 1.7),
-    new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.55 })
-  );
-  border.position.set(TEE.x, y + 0.01, TEE.z - 0.05);
-  border.receiveShadow = true;
-  group.add(border);
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.05, 1.4), mats.turf);
-  pad.position.set(TEE.x, y + 0.045, TEE.z - 0.05);
-  pad.receiveShadow = true;
-  group.add(pad);
-  buildPavers(group);
+function buildCanal(group) {
+  const geo = new THREE.RingGeometry(3.05, 5.4, 72, 3);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec3 vWorld;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vWorld = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec3 vWorld;
+      void main() {
+        float r = length(vWorld.xz);
+        float bank = smoothstep(3.15, 3.45, r) * (1.0 - smoothstep(5.05, 5.35, r));
+        float flow = sin(atan(vWorld.z, vWorld.x) * 3.0 - uTime * 1.4);
+        vec3 shallow = vec3(0.20, 0.82, 0.78);
+        vec3 deep = vec3(0.02, 0.45, 0.58);
+        vec3 col = mix(deep, shallow, 0.45 + 0.2 * flow);
+        col += vec3(0.7, 0.95, 0.9) * pow(max(sin(vWorld.x * 1.7 + vWorld.z * 1.3 - uTime), 0.0), 8.0) * 0.25;
+        gl_FragColor = vec4(col, 0.88 * bank);
+      }
+    `,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.y = -0.02;
+  mesh.renderOrder = 1;
+  mesh.name = "canal";
+  group.add(mesh);
+  return mat;
 }
 
-function buildPavers(group) {
-  const c = document.createElement("canvas");
-  c.width = 128;
-  c.height = 128;
-  const g = c.getContext("2d");
-  g.fillStyle = "#f3ead8";
-  g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = "#cbb89a";
-  g.lineWidth = 4;
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 4; col++) {
-      const x = 6 + col * 30 + (row % 2) * 8;
-      g.strokeRect(x, 6 + row * 30, 22, 22);
-    }
+function buildMist(group) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        float puff = 0.5 + 0.5 * sin(p.x * 7.0 + uTime * 0.15) * cos(p.y * 6.0 - uTime * 0.1);
+        float ring = smoothstep(0.42, 0.55, r) * (1.0 - smoothstep(0.82, 1.05, r));
+        float alpha = ring * (0.4 + 0.6 * puff) * 0.28;
+        gl_FragColor = vec4(0.96, 0.98, 1.0, alpha);
+      }
+    `,
+  });
+  for (const y of [-4.6, -3.3]) {
+    const mesh = new THREE.Mesh(new THREE.CircleGeometry(22, 40), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(0, y, 1.0);
+    mesh.renderOrder = 2;
+    group.add(mesh);
   }
-  const tex = new THREE.CanvasTexture(c);
+  return mat;
+}
+
+function buildHoleSign(group) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 320;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, 512, 320);
+  roundRect(ctx, 16, 16, 480, 288, 36);
+  ctx.fillStyle = "#1c4f86";
+  ctx.fill();
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = "#e6c36a";
+  ctx.stroke();
+  ctx.fillStyle = "#f4f7fb";
+  ctx.textAlign = "center";
+  ctx.font = "600 42px Georgia, serif";
+  ctx.fillText("the", 256, 88);
+  ctx.font = "700 58px Georgia, serif";
+  ctx.fillText("Atoll Current", 256, 168);
+  ctx.font = "800 44px sans-serif";
+  ctx.fillStyle = "#f6e7a8";
+  ctx.fillText("PAR 3", 256, 244);
+  const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 4);
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, color: 0xfff6ea });
-  const path = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.05, 3.2), mat);
-  const y = groundHeight(2.15, 5.4);
-  path.position.set(2.15, y + 0.03, 5.4);
-  path.receiveShadow = true;
-  group.add(path);
+  const board = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.7, 1.7),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 })
+  );
+  const x = -3.15;
+  const z = 6.45;
+  const y = groundHeight(x, z);
+  board.position.set(x, y + 1.75, z);
+  board.castShadow = true;
+  group.add(board);
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x6b4428, roughness: 0.8 });
+  for (const dx of [-0.95, 0.95]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.9, 8), postMat);
+    post.position.set(x + dx, y + 0.9, z);
+    post.castShadow = true;
+    group.add(post);
+  }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
 
 function mountPark(group, park, mats, textures) {
@@ -373,6 +541,7 @@ function mountPark(group, park, mats, textures) {
   enableSway(park, mats.uTime);
   group.add(park);
   clearCourse(park, null);
+  dressDiorama(park, null);
   return {
     blow: { group: park.getObjectByName("Blowhole"), dome: park.getObjectByName("BlowDome") },
     rafts,
@@ -393,6 +562,7 @@ function mountPirate(group, pirate, mats) {
   });
   group.add(pirate);
   clearCourse(null, pirate);
+  dressDiorama(null, pirate);
   return { splashes, cannon: pirate.getObjectByName("CutsceneCannon"), barrel: pirate.getObjectByName("CannonBarrel") };
 }
 
@@ -430,11 +600,11 @@ function inTheWay(x, z) {
 function clearCourse(park, pirate) {
   const roots = [park, pirate].filter(Boolean);
   const palmHomes = [
-    [7.1, -0.4],
-    [7.4, -2.6],
-    [-7.5, -0.2],
-    [-6.9, -2.8],
-    [7.6, 2.4],
+    [5.15, 3.15],
+    [-5.05, 2.4],
+    [4.7, -2.55],
+    [-4.55, 4.55],
+    [3.15, 6.85],
   ];
   let palmSlot = 0;
   for (const root of roots) {
@@ -471,6 +641,95 @@ function clearCourse(park, pirate) {
       obj.position.set(nx, groundHeight(nx, nz), nz);
     }
   }
+}
+
+const PARK_KEEP = new Set(["TubeRig", "Blowhole", "Palm", "Raft"]);
+const PIRATE_KEEP = new Set(["Ship", "Falls", "SkullCave", "CutsceneCannon", "Barrel"]);
+
+function contentRoot(root) {
+  if (root.children.length === 1 && (root.children[0].name === "pirate" || root.children[0].name === "park")) {
+    return root.children[0];
+  }
+  return root;
+}
+
+function dressDiorama(park, pirate) {
+  const root = contentRoot(pirate || park);
+  if (!root) return;
+  const keep = pirate ? PIRATE_KEEP : PARK_KEEP;
+  const palms = [];
+  const barrels = [];
+  for (const child of root.children) {
+    if (!keep.has(child.name)) child.visible = false;
+    if (child.name === "Palm") palms.push(child);
+    if (child.name === "Barrel") barrels.push(child);
+  }
+  palms.forEach((palm, i) => {
+    const homes = [
+      [4.6, 2.2],
+      [-4.7, 1.5],
+    ];
+    const home = homes[i];
+    if (!home) {
+      palm.visible = false;
+      return;
+    }
+    palm.position.set(home[0], groundHeight(home[0], home[1]), home[1]);
+    palm.scale.setScalar(0.95);
+    palm.visible = true;
+  });
+  if (!pirate) return;
+  const ship = pirate.getObjectByName("Ship");
+  if (ship) {
+    const x = 0.15;
+    const z = -5.75;
+    const y = groundHeight(x, z);
+    ship.position.set(x, y, z);
+    ship.rotation.y = 0.65;
+    ship.scale.setScalar(0.78);
+    ship.visible = true;
+  }
+  const falls = [];
+  pirate.traverse((obj) => {
+    if (obj.name === "Falls") falls.push(obj);
+  });
+  falls.forEach((fallsGroup) => {
+    fallsGroup.visible = false;
+  });
+  root.traverse((obj) => {
+    if (obj.name.startsWith("detail_")) obj.visible = false;
+  });
+  const cave = pirate.getObjectByName("SkullCave");
+  if (cave) {
+    const x = -3.4;
+    const z = -4.15;
+    cave.position.set(x, groundHeight(x, z) - 0.05, z);
+    cave.rotation.y = 1.1;
+    cave.scale.setScalar(1.05);
+    cave.visible = true;
+  }
+  const cannon = pirate.getObjectByName("CutsceneCannon");
+  if (cannon) {
+    const x = 2.35;
+    const z = 7.15;
+    cannon.position.set(x, groundHeight(x, z), z);
+    cannon.lookAt(-0.15, cannon.position.y + 0.25, 2.2);
+    cannon.visible = true;
+  }
+  const spots = [
+    [1.95, 7.4],
+    [2.45, 7.05],
+  ];
+  barrels.forEach((barrel, i) => {
+    const spot = spots[i];
+    if (!spot) {
+      barrel.visible = false;
+      return;
+    }
+    barrel.position.set(spot[0], groundHeight(spot[0], spot[1]), spot[1]);
+    barrel.rotation.y = 0.4 + i;
+    barrel.visible = true;
+  });
 }
 
 function enableFalls(root, uTime) {
@@ -731,7 +990,7 @@ function updateFish(fish, time) {
     const r = 3.85 + (i % 3) * 0.18;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    dummy.position.set(x, -0.04 + Math.sin(time * 2 + i) * 0.015, z);
+    dummy.position.set(x, -0.1 + Math.sin(time * 2 + i) * 0.012, z);
     dummy.rotation.y = Math.atan2(Math.sin(a), -Math.cos(a));
     dummy.scale.setScalar(0.85 + (i % 3) * 0.12);
     dummy.updateMatrix();

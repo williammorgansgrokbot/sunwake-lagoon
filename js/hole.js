@@ -253,6 +253,17 @@ export function groundHeight(x, z) {
     }
   }
 
+  // The course sits on a plateau. Past the rim the ground falls away so a
+  // shot that leaves the hole drops into the lagoon. Inside the rim this
+  // is a no-op, so the tide, the tee, and the cup stay as tuned.
+  const edge = islandDistance(x, z);
+  if (edge > 0.94) {
+    const ang = Math.atan2(z - 1.05, x);
+    const bulge = 0.7 * Math.sin(ang * 3) + 0.38 * Math.sin(ang * 6 + 0.8);
+    const t = smoothstep(0.94, 1.06, edge);
+    y = lerp(y, -8.4 + bulge, t * t);
+  }
+
   const cd = Math.hypot(x - CUP.x, z - CUP.z);
   if (cd < 0.26) {
     const bowl = 1 - smoothstep(0.045, 0.24, cd);
@@ -260,6 +271,16 @@ export function groundHeight(x, z) {
   }
 
   return y;
+}
+
+// 1 at the cliff lip. The playable ring, tee deck, tube, and blowhole
+// all sit comfortably inside 0.9.
+export function islandDistance(x, z) {
+  const dx = x;
+  const dz = z - 1.05;
+  const ang = Math.atan2(dz, dx);
+  const wobble = 1 + 0.05 * Math.sin(ang * 3) + 0.025 * Math.sin(ang * 6 + 1.1);
+  return Math.hypot(dx / (7.15 * wobble), dz / (7.4 * wobble));
 }
 
 export function groundNormal(x, z, out) {
